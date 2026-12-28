@@ -1,0 +1,56 @@
+[
+  {
+    "id": "ice-melting-bet",
+    "topic": "The cold plate ice cube challenge",
+    "source": "https://pirt.asu.edu/demos/4B20.230",
+    "facts": "Two blocks, one highly thermally conductive and one insulating, are at the same room temperature. Ice on the conductive block melts noticeably faster because heat reaches the ice faster. The conductive block may feel colder to the hand even though the temperatures match. Use a fictional friendly challenge between characters; do not claim a particular real event or an exact melting time."
+  },
+  {
+    "id": "cry-in-space",
+    "topic": "Why tears don't fall in orbit",
+    "source": "https://www.nasa.gov/podcasts/houston-we-have-a-podcast/a-place-in-space-to-call-home-part-1/",
+    "facts": "An astronaut described tears forming bubbles around the eyes and sticking to the skin in microgravity. The fluid could interfere with vision until moved away. Surface tension makes the tears cling. The space station and astronaut are both in continuous free fall; gravity is still present."
+  },
+  {
+    "id": "moon-footprints",
+    "topic": "Why astronaut footprints survive on the Moon",
+    "source": "https://science.nasa.gov/solar-system/moon/10-cool-things-nasas-lunar-reconnaissance-orbiter-is-teaching-us-about-the-moon/",
+    "facts": "The Moon has virtually no atmosphere, so there is no wind or rain to erase footprints. Surface disturbances such as impacts can eventually alter the marks; do not claim footprints last forever."
+  },
+  {
+    "id": "cold-metal",
+    "topic": "Why metal feels colder than wood at the same temperature",
+    "source": "https://van.physics.illinois.edu/ask/listing/44029",
+    "facts": "Metal and wood in the same room can be at the same temperature. Metal conducts heat away from a warmer hand faster than wood, so it feels colder. If both are hotter than the hand, metal can conversely feel hotter."
+  },
+  {
+    "id": "floating-ice",
+    "topic": "Why ice floats and protects lakes",
+    "source": "https://www.usgs.gov/water-science-school/science/water-density",
+    "facts": "Water molecules form a more open structure when ordinary water freezes. Ice takes up more space for the same mass and is less dense than liquid water. Ice floats, and a surface ice layer helps insulate water below. Do not imply every lake stays liquid."
+  },
+  {
+    "id": "octopus-colors",
+    "topic": "How octopuses change color in seconds",
+    "source": "https://oceanexplorer.noaa.gov/expedition-feature/okeanos-ex1903-logs-june28/",
+    "facts": "Many cephalopods, including octopuses, can change color. Muscles around elastic pigment sacks called chromatophores expand or retract the sacs, exposing more or less color. Color change can help camouflage or communicate. Not all octopuses change color."
+  },
+  {
+    "id": "free-fall",
+    "topic": "Why astronauts float even though Earth's gravity is still strong",
+    "source": "https://www.nasa.gov/learning-resources/for-kids-and-students/what-is-microgravity-2/",
+    "facts": "At the ISS's altitude gravity is still about 90 percent of its surface strength. The station moves sideways fast enough that it continually falls around Earth instead of hitting it. Astronaut and station fall together, appearing weightless relative to one another."
+  },
+  {
+    "id": "water-towel",
+    "topic": "What happens when an astronaut wrings out a wet towel",
+    "source": "https://science.nasa.gov/image-article/apod-2013-april-24-wringing-a-wet-towel-in-orbit/",
+    "facts": "An astronaut squeezed a wet towel aboard the International Space Station. Instead of falling, much of the water stuck around the towel in a sheath because of surface tension and microgravity. Some droplets moved away. This experiment actually happened; animation is an original schematic recreation, not archive footage."
+  },
+  {
+    "id": "plane-window",
+    "topic": "Why airplane windows have a tiny hole",
+    "source": "https://safetyfirst.airbus.com/under-the-spotlights/?airbus-iframe=true&airbus-post=2055",
+    "facts": "A cabin window uses two structural panes and a protective cover. A breather hole in the inner structural pane allows cabin air into the space between structural panes. Normally the outer pane carries the pressure difference and the inner pane is a backup."
+  }
+]
