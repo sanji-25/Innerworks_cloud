@@ -34,3 +34,7 @@ Detailed FLUX dimensional backgrounds + consistent custom round-head stick figur
 
 ## Local validation
 `python -m unittest -v test_engine` uses no network; `node --check < apps-script/Code.gs` syntax-checks the script. The renderer was exercised with existing original illustrations and narration fixtures, not live provider-generated images. The free hosts, Cloudflare token, model generation, and real automated YouTube upload are still unverified until setup. 
+
+### Character performance update
+
+The renderer now uses shaded spherical heads, soft contact shadows, an articulated dark-line silhouette, time-aware gait and gestures, anticipation/recoil/follow-through, asymmetric faces, and larger reaction close-ups. Additional actions include reach, shrug, facepalm, inspect, and stumble. Dynamic high-contrast caption phrases accent important words. The rig runs at 20 FPS and exports a 24 FPS vertical MP4. The system still uses original backdrops, public factual sources, a private-first upload gate, and the same free-service scope. Cloud end-to-end performance remains to be verified.

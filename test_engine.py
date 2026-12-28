@@ -19,6 +19,17 @@ class EngineTests(unittest.TestCase):
   bg=Image.new('RGBA',(720,1280),'#456480');shot=self.story['scenes'][0]
   a=engine.stickman.frame(bg,shot,0);b=engine.stickman.frame(bg,shot,.7)
   self.assertNotEqual(a.tobytes(),b.tobytes())
+ def test_new_performance_actions(self):
+  bg=Image.new('RGBA',(720,1280),'#8AA0B4');scene=self.story['scenes'][0]
+  for action in ('reach','shrug','facepalm','inspect','stumble','celebrate'):
+   scene['actors'][0].update(action=action,expression='excited')
+   a=engine.stickman.frame(bg,scene,0,4.0);b=engine.stickman.frame(bg,scene,.42,4.0)
+   self.assertEqual(b.size,(720,1280))
+   self.assertNotEqual(a.tobytes(),b.tobytes(),action)
+ def test_head_lighting(self):
+  a=engine.stickman.shaded_head()
+  self.assertEqual(a.getpixel((0,0))[3],0)
+  self.assertNotEqual(a.getpixel((85,85)),a.getpixel((195,195)))
  def test_multipart(self):
   b,ct=engine.multipart({'prompt':'test','width':768},b'abc')
   self.assertIn(b'name="input_image_0"',b);self.assertIn(b'abc',b);self.assertTrue(ct.startswith('multipart/form-data; boundary='))

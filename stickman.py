@@ -2,93 +2,153 @@
 No copyrighted characters, media, or template assets."""
 import math,subprocess
 from pathlib import Path
+from functools import lru_cache
 from PIL import Image,ImageDraw,ImageOps,ImageFilter
-W,H=720,1280;FPS=15
-ACTIONS=('walk','run','point','react','think','lift','jump','float','celebrate','talk','look','hold')
-EXPRESSIONS=('neutral','happy','surprised','worried','determined')
+W,H=720,1280;FPS=20
+ACTIONS=('walk','run','point','react','think','lift','jump','float','celebrate','talk','look','hold','reach','shrug','facepalm','inspect','stumble')
+EXPRESSIONS=('neutral','happy','surprised','worried','determined','smug','sad','excited')
 PROPS=('none','ice','water','box','coin','book','paper','ball','arrow','towel')
 def smooth(u):u=max(0,min(1,u));return u*u*(3-2*u)
 def mix(a,b,u):return a+(b-a)*u
 def stroke(draw,points,width,color):
  w=max(2,round(width));draw.line(points,fill=color,width=w,joint='curve')
  for x,y in (points[0],points[-1]):draw.ellipse((x-w/2,y-w/2,x+w/2,y+w/2),fill=color)
-def figure(im,x,y,height,action,expression,t,side=1,secondary=False):
- """Ground anchor = (x,y). height includes round head and dynamic stance."""
- d=ImageDraw.Draw(im,'RGBA');s=height/260
- phase=t*math.tau*2.1;gait=math.sin(phase);stride=0;bounce=0;lean=0
- if action=='walk':stride=gait*27;bounce=-abs(gait)*4;lean=6*side
- elif action=='run':stride=gait*40;bounce=-abs(gait)*15;lean=15*side
- elif action=='jump':bounce=-65*(math.sin(math.pi*t)**2)
- elif action=='float':bounce=-24*math.sin(t*math.tau);lean=18*math.sin(t*math.tau)
- elif action in ('react','celebrate'):bounce=-12*abs(math.sin(phase));lean=-6*side
- elif action=='think':lean=-8*side
- body_x=x+lean*s;ground=y+bounce*s;hip=(body_x,ground-80*s);shoulder=(body_x+lean*.3*s,ground-150*s)
- head=(shoulder[0]+lean*.5*s,shoulder[1]-47*s);r=38*s
- # Soft contact shadow makes the foreground rig feel grounded in its 3D scene.
- shadow_w=(51 if action!='float' else 31)*s
- d.ellipse((x-shadow_w,y-9*s,x+shadow_w,y+10*s),fill=(7,17,30,75 if action!='float' else 32))
- ink='#162033';edge=(248,250,242,190)
- leftfoot=(x-26*s+stride*s,ground);rightfoot=(x+26*s-stride*s,ground)
- if action in ('walk','run'):
-  leftfoot=(leftfoot[0],ground-max(0,gait)*21*s);rightfoot=(rightfoot[0],ground-max(0,-gait)*21*s)
- elif action in ('float','jump'):leftfoot=(x-38*s,ground-8*s);rightfoot=(x+40*s,ground-18*s)
- def limb(points,w=9):
-  stroke(d,points,(w+3)*s,edge);stroke(d,points,w*s,ink)
- for f in (leftfoot,rightfoot):
-  k=((hip[0]+f[0])/2+(5*side)*s,(hip[1]+f[1])/2-2*s);limb([hip,k,f])
-  stroke(d,[f,(f[0]+14*side*s,f[1])],9*s,ink)
- limb([hip,shoulder],11)
- # Expressive arm poses with hands in two separate articulated joints.
- a=math.sin(phase)*15*s
- arms={
- 'walk':((-24*s,35*s-a),(26*s,35*s+a)),
- 'run':((-40*s,23*s-a),(43*s,21*s+a)),
- 'point':((-26*s,44*s),(83*side*s,-12*s+4*s*math.sin(phase))),
- 'react':((-58*s,-25*s),(58*s,-32*s)),
- 'think':((-27*s,43*s),(25*side*s,-27*s)),
- 'lift':((-41*s,-45*s),(41*s,-45*s)),
- 'jump':((-53*s,-52*s),(53*s,-52*s)),
- 'float':((-58*s,15*s),(58*s,-10*s)),
- 'celebrate':((-55*s,-55*s),(55*s,-56*s)),
- 'talk':((-31*s,40*s),(52*side*s,8*s+a)),
- 'look':((-29*s,42*s),(28*s,42*s)),
- 'hold':((-42*s,16*s),(50*s,14*s))
- }
- end=arms.get(action,arms['look'])
- for k,(dx,dy) in enumerate(end):
-  root=(shoulder[0]+(-4 if k==0 else 4)*s,shoulder[1]+4*s)
+def envelope(u,begin,end,attack=.13,release=.19):
+ return smooth((u-begin)/attack)*smooth((end-u)/release)
+def lerp2(a,b,u):return (mix(a[0],b[0],u),mix(a[1],b[1],u))
+@lru_cache(maxsize=1)
+def shaded_head():
+ """A sphere-lit, antialiased portrait sprite. All art is generated from geometry."""
+ n=256;im=Image.new('RGBA',(n,n));pixels=im.load()
+ for y in range(n):
+  for x in range(n):
+   nx=(x-127.5)/119.5;ny=(y-127.5)/119.5;r2=nx*nx+ny*ny
+   if r2>1.035:continue
+   if r2>.918:
+    alpha=round(255*max(0,min(1,(1.032-r2)/.035)));pixels[x,y]=(22,30,40,alpha);continue
+   nz=math.sqrt(max(0,1-r2));light=max(0,min(1,.34+.66*(-.39*nx-.35*ny+.85*nz)))
+   reflected=max(0,nx*.3+ny*.2)*.12
+   v=light+reflected;pixels[x,y]=(round(177+78*v),round(178+72*v),round(175+66*v),255)
+ return im
+@lru_cache(maxsize=64)
+def head_sprite(size):
+ return shaded_head().resize((size,size),Image.Resampling.LANCZOS)
+def figure(im,x,y,height,action,expression,t,side=1,secondary=False,dur=4.0,travel=0.0):
+ """Perform an action with anticipation, readable pose, follow-through, and facial acting."""
+ d=ImageDraw.Draw(im,'RGBA');s=height/260;sec=t*dur
+ beat=math.sin(math.tau*sec*1.7);beat2=math.sin(math.tau*sec*2.4)
+ step=math.sin(math.tau*sec*(2.1 if action=='walk' else 2.8))
+ moving=action in ('walk','run');active=envelope(t,.015,.96,.17,.23)
+ # Body changes the silhouette rather than merely waving an arm.
+ bounce=-1.8*math.sin(sec*4+2*x);lean=side*1.1;hip_shift=0;spread=0;reach=active
+ if moving:
+  stride=step*(29 if action=='walk' else 46);bounce-=abs(step)*(5 if action=='walk' else 15);lean=side*(9 if action=='walk' else 21)
+  if travel<.015:stride*=.70
+ elif action in ('react','stumble'):
+  anticipation=envelope(t,.0,.24,.07,.06);recoil=envelope(t,.17,.8,.05,.22)
+  lean=side*(-18*recoil+8*anticipation);bounce+=8*anticipation-17*recoil;hip_shift=-18*side*recoil;spread=14*recoil;stride=0
+ elif action in ('jump','celebrate'):
+  lift=envelope(t,.13,.72,.17,.2);crouch=envelope(t,.0,.22,.10,.07)+envelope(t,.69,.93,.08,.1)
+  bounce=-58*lift+15*crouch;spread=12*lift;lean=side*8*lift;stride=0
+ elif action=='float':
+  bounce=-34*math.sin(sec*1.8);lean=18*math.sin(sec*1.6);spread=12;stride=0
+ elif action in ('reach','inspect','point'):
+  lean=side*(9+31*reach);hip_shift=side*8*reach;bounce=8*reach;stride=0
+ elif action in ('think','facepalm','sad'):
+  lean=-side*12*reach;bounce+=5*reach;stride=0
+ else:stride=0;lean+=side*4*beat
+ body_x=x+hip_shift*s;ground=y+bounce*s;hip=(body_x,ground-77*s);shoulder=(body_x+lean*s,ground-146*s)
+ r=43*s;cx=shoulder[0]+lean*.16*s;cy=shoulder[1]-44*s
+ # Keep expressive faces inside the vertical-safe crop, even during a large recoil.
+ margin=66
+ dx=max(margin+r-cx,0)+min(W-margin-r-cx,0)
+ if dx:
+  x+=dx;body_x+=dx;hip=(hip[0]+dx,hip[1]);shoulder=(shoulder[0]+dx,shoulder[1]);cx+=dx
+ # Elliptical soft contact shadow, fading with lift. No artificial white limb borders.
+ shade=Image.new('RGBA',(max(4,round(146*s)),max(4,round(45*s))));sd=ImageDraw.Draw(shade)
+ sw,sh=shade.size
+ sd.ellipse((sw*.12,sh*.26,sw*.88,sh*.74),fill=(9,17,24,90 if bounce>-20 else 40))
+ shade=shade.filter(ImageFilter.GaussianBlur(max(1,round(4*s))))
+ im.alpha_composite(shade,(round(x-sw/2),round(y-sh/2+3*s)));d=ImageDraw.Draw(im,'RGBA')
+ ink=(28,36,49,255);highlight=(81,94,108,255);light=(239,231,212,255)
+ # Grounded steps with a knee swing and staggered footfalls.
+ lf=(x+(-24-spread+stride)*s,ground);rf=(x+(24+spread-stride)*s,ground)
+ if moving:
+  lf=(lf[0],ground-max(0,step)*21*s);rf=(rf[0],ground-max(0,-step)*21*s)
+ elif action=='float':
+  lf=(x-33*s,ground-5*s);rf=(x+38*s,ground-21*s)
+ def limb(points,w=8,far=False):
+  # rounded dark line with restrained directional edge sheen and actual jointing
+  col=(48,59,72,255) if far else ink;stroke(d,points,(w+2)*s,col)
+  if not far:
+   stroke(d,[(px-.9*s,py-.7*s) for px,py in points],max(2,w*.23*s),highlight)
+ for k,f in enumerate((lf,rf)):
+  knee=((hip[0]+f[0])*.5+side*(7+abs(stride)*.16)*s,(hip[1]+f[1])*.5-2*s)
+  limb([hip,knee,f],8,k==0)
+  limb([f,(f[0]+15*side*s,f[1]-1*s)],6,k==0)
+ limb([hip,shoulder],10)
+ # Key poses blended with rest, with asymmetrical elbows and overshoot.
+ rest=((-26,48),(28,48));gestures={
+ 'walk':((-30,30-beat*28),(30,30+beat*28)),
+ 'run':((-48,28-beat*35),(48,28+beat*35)),
+ 'point':((-22,47),(96*side,-19+5*beat)),
+ 'reach':((-22,45),(86*side,15+4*beat)),
+ 'react':((-68,-19),(68,-29)),
+ 'stumble':((-73,7),(62,-33)),
+ 'think':((-29,42),(24*side,-31)),
+ 'facepalm':((-29,43),(22*side,-49)),
+ 'inspect':((-20,39),(49*side,-10)),
+ 'lift':((-41,-47),(41,-47)),
+ 'jump':((-58,-54),(58,-48)),
+ 'float':((-62,14+7*beat),(62,-10-7*beat)),
+ 'celebrate':((-57,-54+9*beat),(57,-55-9*beat)),
+ 'talk':((-31,40),(56*side,9+beat*16)),
+ 'look':rest,'hold':((-42,12),(47,12)),
+ 'shrug':((-62,-5),(62,-5))}
+ target=gestures.get(action,rest)
+ # The reaching hand follows the face direction; mirror front/behind pose when turning.
+ if side<0 and action in ('point','reach','think','facepalm','inspect','talk'):
+  target=(target[1],target[0])
+ amt=1 if moving or action=='float' else (.34+.66*active if action=='talk' else active)
+ for k,(v0,v1) in enumerate(zip(rest,target)):
+  dx,dy=lerp2(v0,v1,amt);dx*=s;dy*=s
+  root=(shoulder[0]+(-3 if k==0 else 3)*s,shoulder[1]+2*s)
   hand=(root[0]+dx,root[1]+dy)
-  elbow=(root[0]+dx*.52+(-7 if k==0 else 7)*s,root[1]+dy*.43+9*s)
-  limb([root,elbow,hand],8)
-  d.ellipse((hand[0]-6*s,hand[1]-6*s,hand[0]+6*s,hand[1]+6*s),fill='#fff2d7',outline=ink,width=max(2,round(2.8*s)))
- # Conspicuous teal or amber scarf distinguishes this channel's characters.
- mark='#E6A343' if secondary else '#4FDAC9'
- d.rounded_rectangle((shoulder[0]-19*s,shoulder[1]-6*s,shoulder[0]+20*s,shoulder[1]+8*s),radius=max(2,round(5*s)),fill=mark,outline=ink,width=max(1,round(2*s)))
- d.polygon([(shoulder[0]+12*s,shoulder[1]),(shoulder[0]+32*s,shoulder[1]+18*s),(shoulder[0]+8*s,shoulder[1]+13*s)],fill=mark,outline=ink)
- # round pale head, ink contour, light cel shading, eyebrow and mouth animation
- cx,cy=head
- d.ellipse((cx-r,cy-r,cx+r,cy+r),fill='#fff8e9',outline=ink,width=max(2,round(4*s)))
- d.arc((cx-r+4*s,cy-r+5*s,cx+r-5*s,cy+r-6*s),20,125,fill='#d8cfbf',width=max(2,round(3*s)))
- ex=side*5*s;ey=cy-5*s
- blink=(int(t*42+int(x))%37 in (35,36));surpr=expression=='surprised' or action=='react'
- for dx in (-11,12):
-  px=cx+dx*s+ex
-  if blink:stroke(d,[(px-4*s,ey),(px+4*s,ey)],2.8*s,ink)
+  elbow=(root[0]+dx*.48+(-10 if k==0 else 10)*s,root[1]+dy*.57+7*s)
+  limb([root,elbow,hand],7,k==0)
+  # Rounded mitten ends keep the silhouette simple, not elaborate human hands.
+  d.ellipse((hand[0]-5.4*s,hand[1]-5.4*s,hand[0]+5.4*s,hand[1]+5.4*s),fill=light,outline=ink,width=max(1,round(2*s)))
+  if action=='point' and amt>.5 and k==(1 if side>0 else 0):
+   stroke(d,[(hand[0],hand[1]),(hand[0]+13*side*s,hand[1]-2*s)],3.7*s,light)
+ # Branded neck scarf has secondary motion and depth.
+ mark='#F3AF45' if secondary else '#21BCA8';dark='#AA6C1A' if secondary else '#126B67'
+ d.rounded_rectangle((shoulder[0]-18*s,shoulder[1]-6*s,shoulder[0]+19*s,shoulder[1]+9*s),radius=max(1,round(5*s)),fill=mark,outline=dark,width=max(1,round(1.5*s)))
+ tail=10*beat + (9 if moving else 0)
+ d.polygon([(shoulder[0]+9*s,shoulder[1]+2*s),(shoulder[0]+(28+tail)*s,shoulder[1]+19*s),(shoulder[0]+9*s,shoulder[1]+13*s)],fill=mark,outline=dark)
+ # Dimensional round head, face shifts independently, blinking, pupils and asymmetrical eyebrows.
+ size=max(12,round(r*2));head=head_sprite(size);im.alpha_composite(head,(round(cx-size/2),round(cy-size/2)));d=ImageDraw.Draw(im,'RGBA')
+ ex=side*8*s;ey=cy-6*s;blink=(int(sec*14+x*.033)%47 in (43,44));surpr=(expression in ('surprised','excited') or (action in ('react','stumble') and active>.4))
+ for k,dx in enumerate((-13,13)):
+  px=cx+dx*s+ex;cross=side*2*s
+  if blink:stroke(d,[(px-5*s,ey),(px+5*s,ey)],2.5*s,ink)
   else:
-   rr=4.7*s if surpr else 3.6*s;d.ellipse((px-rr,ey-6*s,px+rr,ey+6*s),fill=ink)
-  by=ey-13*s
-  rise=(-5 if surpr else 0)*s;tilt=3*s if expression in ('determined','worried') else 0
-  stroke(d,[(px-6*s,by+rise+tilt),(px+6*s,by+rise-tilt)],2.5*s,ink)
- mx=cx+ex;my=cy+14*s
+   xl=(6 if surpr else 4.2)*s;yl=(8.5 if surpr else 6.1)*s
+   d.ellipse((px-xl,ey-yl,px+xl,ey+yl),fill=ink)
+   d.ellipse((px+cross-1.1*s,ey-3.2*s,px+cross+1.1*s,ey-.7*s),fill=(251,245,232,255))
+  by=ey-(15+6*surpr)*s
+  slope=(4*s if expression in ('determined','smug') else (-4*s if expression in ('worried','sad') else 0))*(1 if k==0 else -1)
+  stroke(d,[(px-7*s,by-slope),(px+6*s,by+slope)],2.4*s,ink)
+ mx=cx+ex;my=cy+15*s
  if surpr:
-  d.ellipse((mx-8*s,my-7*s,mx+8*s,my+8*s),fill=ink)
- elif expression=='happy' or action=='celebrate':
-  d.arc((mx-12*s,my-10*s,mx+12*s,my+8*s),0,180,fill=ink,width=max(2,round(3*s)))
- elif expression=='worried':
-  d.arc((mx-11*s,my-3*s,mx+11*s,my+14*s),180,360,fill=ink,width=max(2,round(3*s)))
+  rr=(7+2*abs(beat))*s;d.ellipse((mx-rr*.85,my-rr,mx+rr*.85,my+rr),fill=ink)
+  d.ellipse((mx-rr*.52,my+rr*.30,mx+rr*.52,my+rr*.74),fill='#9A5355')
+ elif expression in ('happy','smug','excited') or action=='celebrate':
+  d.arc((mx-13*s,my-9*s,mx+13*s,my+10*s),0,180,fill=ink,width=max(2,round(2.8*s)))
+ elif expression in ('worried','sad') or action=='facepalm':
+  d.arc((mx-11*s,my-3*s,mx+11*s,my+15*s),180,360,fill=ink,width=max(2,round(2.7*s)))
  elif action=='talk':
-  ry=(3+3*abs(math.sin(t*math.tau*5)))*s;d.ellipse((mx-7*s,my-ry,mx+7*s,my+ry),fill=ink)
- else:stroke(d,[(mx-6*s,my),(mx+6*s,my)],3*s,ink)
+  ry=(2.3+3.5*abs(math.sin(sec*math.tau*5.5)))*s;d.ellipse((mx-7*s,my-ry,mx+7*s,my+ry),fill=ink)
+ else:stroke(d,[(mx-6*s,my),(mx+6*s,my)],2.5*s,ink)
 def prop_draw(im,kind,x,y,sz,t,behavior):
  d=ImageDraw.Draw(im,'RGBA')
  if behavior=='drop':y+=220*smooth(t)
@@ -109,18 +169,19 @@ def prop_draw(im,kind,x,y,sz,t,behavior):
   d.rounded_rectangle((x-r,y-r*.70,x+r,y+r*.7),radius=max(2,round(r*.12)),fill=col,outline=o,width=s)
   d.line((x-r*.7,y-r*.4,x+r*.65,y-r*.4),fill='#FAE9C8',width=s)
  else:d.ellipse((x-r,y-r,x+r,y+r),fill='#EFA752',outline=o,width=s)
-def frame(bg,shot,u):
+def frame(bg,shot,u,dur=4.0):
  """Camera moves independently of actual character limb motion."""
  canvas=bg.copy()
  prop=shot.get('prop','none')
  px,py=shot.get('prop_at',[.5,.58])
  if prop!='none':prop_draw(canvas,prop,px*W,py*H,shot.get('prop_size',.12)*W,u,shot.get('prop_motion','still'))
- for i,a in enumerate(shot.get('actors',[])):
+ for i,a in sorted(enumerate(shot.get('actors',[])),key=lambda z:mix(z[1]['start'][1],z[1]['end'][1],smooth(u))):
   pos=a.get('start',[.5,.80]);end=a.get('end',pos)
   x=mix(pos[0],end[0],smooth(u))*W;y=mix(pos[1],end[1],smooth(u))*H
-  figure(canvas,x,y,a['height']*H,a['action'],a['expression'],u,1 if end[0]>=pos[0] else -1,i==1)
+  side=(1 if end[0]>pos[0] else -1) if abs(end[0]-pos[0])>.025 else (1 if x<W/2 else -1)
+  figure(canvas,x,y,a['height']*H,a['action'],a['expression'],u,side,i==1,dur,abs(end[0]-pos[0]))
  # Cinematic camera track: zoom on the entire staged action, so stickmen remain grounded.
- motion=shot['motion'];z=1+.085*smooth(u) if motion=='push' else (1.085-.085*smooth(u) if motion=='pull' else 1.075)
+ motion=shot['motion'];z=1+.115*smooth(u) if motion=='push' else (1.115-.115*smooth(u) if motion=='pull' else 1.085)
  cw=W/z;ch=H/z
  if motion=='left':x0=(W-cw)*(1-smooth(u))
  elif motion=='right':x0=(W-cw)*smooth(u)
@@ -132,6 +193,6 @@ def render_scene(img,shot,dur,out):
  cmd=['ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pixel_format','rgb24','-video_size',f'{W}x{H}','-framerate',str(FPS),'-i','-','-r','24','-c:v','libx264','-threads','2','-preset','ultrafast','-crf','20','-pix_fmt','yuv420p',str(out)]
  p=subprocess.Popen(cmd,stdin=subprocess.PIPE)
  try:
-  for j in range(n):p.stdin.write(frame(bg,shot,j/max(1,n-1)).tobytes())
+  for j in range(n):p.stdin.write(frame(bg,shot,j/max(1,n-1),dur).tobytes())
  finally:p.stdin.close()
  if p.wait(timeout=240):raise RuntimeError('Stickman render failed')
