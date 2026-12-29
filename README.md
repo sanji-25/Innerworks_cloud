@@ -1,3 +1,7 @@
+## InnerWorks 3D Shorts for Google Antigravity
+
+[Start here](shorts/README.md) for the 30-second animation demo, scheduled production, channel authorization and quality review. Run `bash shorts/run.sh demo` in a Linux environment with the listed dependencies. The earlier science pipeline below is separate. Enable only one publisher.
+
 # InnerWorks Cloud Factory (no-card prototype)
 **Purpose:** run an independent English science-curiosity Shorts workflow without the owner's laptop or Dot. This is an experimental hobby prototype, not a guaranteed production host or guaranteed YouTube revenue.
 

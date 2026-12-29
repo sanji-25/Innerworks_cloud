@@ -1,0 +1,42 @@
+{
+  "id": "borrowed-seconds-1",
+  "series": "Borrowed Seconds",
+  "part": 1,
+  "title": "She Spent Her Last Second to Stop a Punch #Shorts",
+  "description": "Everyone in Bellmarket trades seconds. Mira finds out who collects them.",
+  "audience": "general",
+  "palette": "sunset",
+  "badge": "SECONDS",
+  "number": 1,
+  "ending": "ONE SECOND LEFT",
+  "shots": [
+    [
+      "town",
+      "In this town, time is money. Mira had one second left."
+    ],
+    [
+      "mentor",
+      "The clockmaker offered her a fortune for it. She said no."
+    ],
+    [
+      "attack",
+      "His guard struck. Mira spent her last second freezing his fist."
+    ],
+    [
+      "catch",
+      "Inside his glove, a hundred stolen years were still ticking."
+    ],
+    [
+      "return",
+      "She threw them back to their owners."
+    ],
+    [
+      "mark",
+      "Her wrist blinked. One second had refused to leave."
+    ],
+    [
+      "shadow",
+      "It belonged to the shadow standing right behind her."
+    ]
+  ]
+}

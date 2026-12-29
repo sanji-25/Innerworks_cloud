@@ -1,0 +1,9 @@
+.cache/
+.venv/
+__pycache__/
+out/
+.env*
+*.token
+*secret*.json
+*credentials*.json
+episode.json
