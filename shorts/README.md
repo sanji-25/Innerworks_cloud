@@ -6,7 +6,7 @@ Generate a narrated 30-second vertical animation with one command. The project i
 
 Open sanji-25/Innerworks_cloud on main in Google Antigravity. Select a trusted Linux environment (Ubuntu 24.04, Python 3.12 recommended) and paste this:
 
-> Read shorts/README.md and the bundled roblox-in-this-town skill. Install missing free dependencies listed there. Run bash shorts/run.sh test and bash shorts/run.sh demo. Show me shorts/out/episode.mp4 and shorts/out/review.jpg. Do not publish this demo or modify any account settings.
+> Read shorts/README.md and the bundled roblox-in-this-town skill. Install missing free dependencies listed there. Run bash shorts/run.sh skills, then bash shorts/run.sh test and bash shorts/run.sh demo. Show me shorts/out/episode.mp4 and shorts/out/review.jpg. Do not publish this demo or modify any account settings.
 
 On Debian or Ubuntu the system dependencies are available with:
 
@@ -16,6 +16,12 @@ On Debian or Ubuntu the system dependencies are available with:
     bash shorts/run.sh demo
 
 The runner creates shorts/.venv and downloads the model once per environment. Allow access to PyPI, Hugging Face and their download hosts. Work from the repository root. Generated files are private scratch outputs, overwritten by the next render. Export them before closing an ephemeral environment.
+
+## Comparing passes
+
+This workflow adapts [Baptiste O’Donovan’s tutorial](https://youtu.be/BmPheKM-Jgc) and its [resources](https://www.freshstack.ai/resources/claude-3d-animation). Run `bash shorts/run.sh skills` once per checkout for the optional [reverse-video](https://github.com/kelano86/reverse-video) and [style-short](https://github.com/kelano86/style-short) guides. The installer verifies pinned GitHub archives and extracts them with their licenses under .agents/skills. Reload the workspace if needed. It does not run their scripts or install their external dependencies. Keep the local copies out of Git. The built-in comparison tools work independently in fresh cloud jobs.
+
+After a first make, inspect out/looks.jpg for the sunset, ice and jade versions of the same shots. Choose a palette and revise staging or timing. Run make again for the same episode, then `bash shorts/run.sh compare`. Check out/comparison.jpg for paired frames and out/direction.json for pace, estimated motion, level and peak measurements. Large frame differences can also reflect flashes or movement. They are not a cut count. Listen to out/listen.wav in order. It contains the first seven seconds of raw narration, timed narration and encoded mix with short gaps and approximate level matching. Review the entire MP4 too. The next render replaces these outputs. Cached voice takes are private.
 
 ## New stories
 

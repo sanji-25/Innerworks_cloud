@@ -34,10 +34,17 @@ def prepare(ep):
     voice=PiperVoice.load(cache/'lj.onnx')
     sr=22050
     audio=[]
-    for line in lines:
-        with wave.open('out/raw.wav','wb') as f:
-            voice.synthesize_wav(line,f)
-        with wave.open('out/raw.wav','rb') as f:
+    key=hashlib.sha256(json.dumps(lines).encode()).hexdigest()
+    takes=cache/'takes'/key
+    takes.mkdir(parents=True,exist_ok=True)
+    for index,line in enumerate(lines):
+        path=takes/f'{index}.wav'
+        if not path.exists():
+            tmp=path.with_suffix('.tmp')
+            with wave.open(str(tmp),'wb') as f:
+                voice.synthesize_wav(line,f)
+            tmp.replace(path)
+        with wave.open(str(path),'rb') as f:
             raw=np.frombuffer(f.readframes(f.getnframes()),dtype='<i2')
         active=np.flatnonzero(np.abs(raw.astype(float))>260)
         if not len(active): raise ValueError('Silent voice clip')
@@ -50,6 +57,7 @@ def prepare(ep):
     sizes=np.rint(lengths/lengths.sum()*sr*speech).astype(int)
     sizes[-1]+=sr*speech-sum(sizes)
     mix=np.zeros(sr*30)
+    dry=np.zeros_like(mix)
     starts=[]
     cur=0
     for (kind,_),raw,n in zip(shots,audio,sizes):
@@ -57,7 +65,7 @@ def prepare(ep):
         data=subprocess.check_output(['ffmpeg','-loglevel','error','-f','s16le','-ar',str(sr),'-i','-','-af',f'atempo={speed}','-f','s16le','-'],input=raw.tobytes())
         y=np.frombuffer(data,dtype='<i2')[:n].astype(float)/32768
         y[-220:]*=np.linspace(1,0,220)
-        mix[cur:cur+len(y)]=y
+        dry[cur:cur+len(y)]=y
         cue={'attack':.23,'catch':.4,'return':.54,'shadow':.6}.get(kind)
         if cue:
             at=cur+int(cue*n)
@@ -69,9 +77,15 @@ def prepare(ep):
             at=tick*sr
             t=np.arange(1400)/sr
             mix[at:at+len(t)]+=.074*np.sin(2*np.pi*(995+tick%2*431)*t)*np.exp(-95*t)
-    with wave.open('out/mix.wav','wb') as f:
-        f.setparams((1,2,sr,0,'NONE','NONE'))
-        f.writeframes((np.tanh(mix*1.6)*31200).astype('<i2').tobytes())
+    original=np.concatenate([np.r_[clip,np.zeros(3780)] for clip in audio])/32768
+    # Linear shared gain keeps vocal dynamics intact and reserves headroom for AAC.
+    total=dry+mix
+    gain=min(1.12,.88/max(abs(total).max(),abs(dry).max(),1e-6))
+    for name,signal in [('original',original),('voice',dry*gain),('mix',total*gain)]:
+        with wave.open(str(out/(name+'.wav')),'wb') as f:
+            f.setparams((1,2,sr,0,'NONE','NONE'))
+            f.writeframes((signal*32767).astype('<i2').tobytes())
+    ep['voice_tempo']=speed
     ep.update(lines=lines+[''],scene=[names.index(k) for k,s in shots]+[7],
               durations=np.diff(starts+[cur/sr,30]).tolist())
     (out/'timings.json').write_text(json.dumps(ep,indent=2))

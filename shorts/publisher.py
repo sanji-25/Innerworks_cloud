@@ -92,7 +92,13 @@ def approved():
     receipt=json.loads((OUT/'verified.json').read_text())
     require(receipt=={'video':digest(VIDEO),'script':digest(OUT/'timings.json')},'Render changed')
     require(review.get('video')==receipt['video'] and review.get('script')==receipt['script'],'Review is stale')
-    for key in ('original','hook','story','continuity','motion','sound','captions','loop','general_audience'):
+    direction=json.loads((OUT/'direction.json').read_text())
+    prior=digest(OUT/'previous.mp4')
+    require(direction['video']==receipt['video'] and direction.get('prior_video')==prior
+            and prior!=receipt['video'] and review.get('prior_video')==prior,'Compare both renders again')
+    require(json.loads((OUT/'previous.json').read_text())['id']==json.loads((OUT/'timings.json').read_text())['id'],
+            'Compare revisions of the same episode')
+    for key in ('listened','original','hook','story','continuity','motion','sound','captions','loop','general_audience'):
         require(review.get(key) is True,'Review failed: '+key)
     require(len(review.get('revision',''))>35 and review.get('source','').startswith('https://'),'Review requires evidence')
     return json.loads((OUT/'timings.json').read_text()),review

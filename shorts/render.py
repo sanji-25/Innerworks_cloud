@@ -131,7 +131,9 @@ def actor(w,pos,yaw,p,kind,face,t,tilt=0,mark=False):
  skins=['E4B77F','9D5E41','D5C4AB'];coats=['256779','A42F42','EAE3D1'];trims=['91F0CE','F4BA5E','775B34'];hair=['183443','DDDCEB','B7C1CA'];pants=['293C4C','3C253D','536078']
  s,c,tr,ha,pa=[l[kind] for l in [skins,coats,trims,hair,pants]];R=rz(yaw)@rx(tilt);drop=float(p[-2]);body=rx(float(p[-1]));pos=np.asarray(pos,np.float32);sc=[.88,1.12,1.04][kind]
  if CLOCK and kind==0:
-  ha='502541';c='644396';tr='FFD67B'
+  ha,c,tr={'sunset':('502541','644396','FFD67B'),
+           'ice':('142F57','AB344B','CBFAFE'),
+           'jade':('213530','195847','FFAD61')}[TIM['palette']]
  def q(a):return pos+R@(np.asarray(a,np.float32)*sc)
  def up(a):return v(0,0,.72-drop)+body@(np.asarray(a,np.float32)-v(0,0,.72))
  def box(a,d,co,r=.027,rot=None,upper=False):
@@ -383,7 +385,12 @@ def frame(ts):
  im=Image.fromarray(np.clip((np.asarray(im,dtype=np.float32)-22)*1.1+22,0,255).astype(np.uint8))
  arr=np.asarray(im,dtype=np.float32)
  arr=arr*edge*v(1.04,.97,.95)+warm+v(1,2,10)
- arr*=dict(sunset=v(1.08,.95,.87),ice=v(.78,.99,1.08),jade=v(.85,1.05,.89))[TIM['palette']]
+ if TIM['palette']=='ice':
+  arr=arr*v(.63,.86,1.08)+v(5,14,32)
+ elif TIM['palette']=='jade':
+  arr=arr*v(.79,1.04,.84)+v(4,6,7)
+ else:
+  arr*=v(1.08,.95,.87)
  if i>=6:arr=arr*v(.72,.84,1.1)
  im=Image.fromarray(np.uint8(np.clip(arr,0,255)))
  zoom=1+.065*smooth(local)
