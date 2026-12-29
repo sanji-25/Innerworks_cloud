@@ -7,7 +7,8 @@ import publisher as yt
 from voices import takes
 from inspect_video import digest
 
-CREATORS=('@fundamendals-og','@Kaathadiclub')
+TAMIL=('@fundamendals-og','@Kaathadiclub')
+CREATORS=TAMIL+('@MrBeast','@IShowSpeed')
 ROOT=Path('clips-private')
 SOURCE=ROOT/'source.mp4'
 DRAFT=ROOT/'commentary.mp4'
@@ -53,8 +54,8 @@ def find(api,query,channel=None,*,research=False):
     for lead in leads[:12]:print(json.dumps(lead,ensure_ascii=False))
     return leads[:12]
 
-def tamil(api,*,research=False):
-    for handle in CREATORS:
+def preferred(api,*,research=False,handles=CREATORS):
+    for handle in handles:
         channels=api.channels().list(part='id,snippet',forHandle=handle).execute().get('items',[])
         if len(channels)!=1 or channels[0]['snippet'].get('customUrl','').lower()!=handle.lower():
             print(handle,'unverified channel, skipped')
@@ -159,13 +160,14 @@ if __name__=='__main__':
     ROOT.mkdir(exist_ok=True)
     action=sys.argv[1]
     if action=='demo':make()
-    elif action in ('popular','find','tamil','make','schedule'):
+    elif action in ('popular','find','tamil','preferred','make','schedule'):
         api,playlist,_=yt.connect()
         if action=='find':find(api,*sys.argv[2:])
         elif action=='popular':
-            if len(sys.argv)==2:tamil(api,research=True)
+            if len(sys.argv)==2:preferred(api,research=True)
             else:find(api,*sys.argv[2:],research=True)
-        elif action=='tamil':tamil(api)
+        elif action=='tamil':preferred(api,handles=TAMIL)
+        elif action=='preferred':preferred(api)
         elif action=='make':make(api)
         else:schedule(api,playlist)
-    else:raise SystemExit('Use popular [topic], tamil, find "topic" [channel_id], make, demo or schedule')
+    else:raise SystemExit('Use popular [topic], preferred, tamil, find "topic" [channel_id], make, demo or schedule')

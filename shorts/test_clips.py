@@ -60,14 +60,15 @@ class Pilot(unittest.TestCase):
             response.return_value={'items':[records[1]]}
             with self.assertRaises(ValueError):clips.credit(api,leads[0]['video_id'])
 
-    def test_tamil(self):
+    def test_preferred(self):
         api=MagicMock()
         api.channels().list.return_value.execute.side_effect=[
             dict(items=[dict(id=str(i),snippet=dict(customUrl=h.lower()))])
             for i,h in enumerate(clips.CREATORS)]
         with patch.object(clips,'find',return_value=[1]) as lookup:
-            clips.tamil(api)
-            self.assertEqual([c.args[2] for c in lookup.call_args_list],['0','1'])
+            clips.preferred(api)
+            self.assertEqual([c.args[2] for c in lookup.call_args_list],['0','1','2','3'])
+            self.assertEqual(clips.CREATORS,('@fundamendals-og','@Kaathadiclub','@MrBeast','@IShowSpeed'))
 
     def test_repost(self):
         api=MagicMock()
