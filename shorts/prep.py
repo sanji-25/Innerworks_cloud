@@ -2,7 +2,7 @@
 import hashlib, json, os, shutil, subprocess, sys, urllib.request, wave
 from pathlib import Path
 import numpy as np
-from piper import PiperVoice
+from voices import takes
 root = Path(__file__).resolve().parent
 os.chdir(root)
 cache = Path('.cache')
@@ -20,32 +20,11 @@ def prepare(ep):
     if len({k for k,s in shots})<4:
         raise ValueError('Vary the shots')
     lines=[s for k,s in shots]
-    for ext,digest in [('', '6f52a751e2349abe7a76735eb09dc1875298c77ea2342ffd2fef79ff81b87f22'),
-                       ('.json','141d612cc0a95ed7efc1ca936b845c2364967f2e9217c5dbfcf69fc4d6c65860')]:
-        dest=cache/('lj.onnx'+ext)
-        if not dest.exists():
-            url='https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/medium/en_US-ljspeech-medium.onnx'+ext
-            with urllib.request.urlopen(url,timeout=120) as src, dest.open('wb') as f:
-                shutil.copyfileobj(src,f)
-        if hashlib.sha256(dest.read_bytes()).hexdigest()!=digest:
-            dest.unlink()
-            raise ValueError('Unexpected voice download. Check upstream before retrying.')
     subprocess.run(['g++','-std=c++17','-O3','-shared','-fPIC','raster.cpp','-o','.cache/raster.so'],check=True)
-    voice=PiperVoice.load(cache/'lj.onnx')
     sr=22050
     audio=[]
-    key=hashlib.sha256(json.dumps(lines).encode()).hexdigest()
-    takes=cache/'takes'/key
-    takes.mkdir(parents=True,exist_ok=True)
-    for index,line in enumerate(lines):
-        path=takes/f'{index}.wav'
-        if not path.exists():
-            tmp=path.with_suffix('.tmp')
-            with wave.open(str(tmp),'wb') as f:
-                voice.synthesize_wav(line,f)
-            tmp.replace(path)
-        with wave.open(str(path),'rb') as f:
-            raw=np.frombuffer(f.readframes(f.getnframes()),dtype='<i2')
+    ep.setdefault('speakers',['narrator']*len(lines))
+    for raw in takes(cache,lines,ep['speakers']):
         active=np.flatnonzero(np.abs(raw.astype(float))>260)
         if not len(active): raise ValueError('Silent voice clip')
         audio.append(raw[max(0,active[0]-900):active[-1]+2000])
@@ -66,11 +45,17 @@ def prepare(ep):
         y=np.frombuffer(data,dtype='<i2')[:n].astype(float)/32768
         y[-220:]*=np.linspace(1,0,220)
         dry[cur:cur+len(y)]=y
-        cue={'attack':.23,'catch':.4,'return':.54,'shadow':.6}.get(kind)
+        cue={'attack':.43 if ep['badge'].upper()=='SECONDS' else .23,'catch':.4,'return':.54,'shadow':.6}.get(kind)
         if cue:
             at=cur+int(cue*n)
             t=np.arange(sr//2)/sr
             mix[at:at+len(t)]+=.18*np.sin(2*np.pi*(145*t-94*t*t))*np.exp(-9*t)
+            if kind in ('attack','return'):
+                rng=np.random.default_rng(44)
+                noise=rng.normal(size=len(t))
+                sweep=np.convolve(noise,np.ones(14)/14,mode='same')
+                mix[at-len(t):at]+=.21*sweep*np.sin(np.pi*t*2)**2
+                mix[at:at+len(t)]+=.09*noise*np.exp(-35*t)
         cur+=int(n)+3780
     if ep['badge'].upper()=='SECONDS':
         for tick in range(29):
@@ -86,6 +71,9 @@ def prepare(ep):
             f.setparams((1,2,sr,0,'NONE','NONE'))
             f.writeframes((signal*32767).astype('<i2').tobytes())
     ep['voice_tempo']=speed
+    # Envelope for speech-driven jaw motion. Effects never move the mouth.
+    rms=np.sqrt(np.mean(dry.reshape(900,735)**2,axis=1))
+    ep['jaw']=np.minimum(1,np.convolve(rms,[.2,.6,.2],mode='same')*12).round(3).tolist()
     ep.update(lines=lines+[''],scene=[names.index(k) for k,s in shots]+[7],
               durations=np.diff(starts+[cur/sr,30]).tolist())
     (out/'timings.json').write_text(json.dumps(ep,indent=2))

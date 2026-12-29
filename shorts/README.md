@@ -1,6 +1,6 @@
 # InnerWorks Shorts for Antigravity
 
-Generate a narrated 30-second vertical animation with one command. The project includes an original CPU 3D renderer, an English Piper voice, shot timing, one-word captions, a contact sheet, automated checks and a separate YouTube scheduler. No Roblox Studio, display, GPU or paid generation API is required. This workflow is independent of the root science-video prototype.
+Generate a narrated 30-second vertical animation with one command. The project includes an original CPU 3D renderer, an offline Kokoro voice cast, shot timing, one-word captions, a contact sheet, automated checks and a separate YouTube scheduler. No Roblox Studio, display, GPU or paid generation API is required. This workflow is independent of the root science-video prototype.
 
 ## First run
 
@@ -15,7 +15,7 @@ On Debian or Ubuntu the system dependencies are available with:
     bash shorts/run.sh test
     bash shorts/run.sh demo
 
-The runner creates shorts/.venv and downloads the model once per environment. Allow access to PyPI, Hugging Face and their download hosts. Work from the repository root. Generated files are private scratch outputs, overwritten by the next render. Export them before closing an ephemeral environment.
+The runner creates shorts/.venv and downloads the model once per environment. Allow access to PyPI, GitHub Releases and their download hosts. Work from the repository root. Generated files are private scratch outputs, overwritten by the next render. Export them before closing an ephemeral environment.
 
 ## Comparing passes
 
@@ -25,7 +25,7 @@ After a first make, inspect out/looks.jpg for the sunset, ice and jade versions 
 
 ## New stories
 
-The recurring Antigravity agent is the writer and director. The shell alone renders a script and cannot research trends or independently judge visual quality. The sample Borrowed Seconds uses a single synthetic storyteller. Word timings are estimated per line. Full lip sync and exact word alignment are not included. Every new story needs fresh staging. The 3D style is original and the example is a starting point.
+The recurring Antigravity agent is the writer and director. The shell alone renders a script and cannot research trends or independently judge visual quality. Borrowed Seconds uses four distinct synthetic voices. Set speakers in episode.json to one role per shot, using narrator, clockmaker, mira, shadow or guard. Narrator is the default. Keep roles consistent within a series. The clockmaker, Mira and shadow use speech energy to drive mouth opening when visible. Fast strikes use short shutter samples. Optional Blender 4.3 bakes a brass watch face with Cycles on the CPU. Install Blender on the host before running demo to use it. Without Blender, the procedural dial remains available. The rest of the film uses the project's articulated CPU renderer. Word timings are estimated per line. Full lip sync and exact word alignment are not included. Every new story needs fresh staging. The 3D style is original and the example is a starting point.
 
 Use shorts/example.json as a schema for shorts/episode.json. The seven shot names, in any order, select town, mark, mentor, attack, catch, return or shadow. Each shot takes one narration line. The end card is automatic. Set palette to sunset, ice or jade. The SECONDS badge turns on the sample clock effects. Use a short ending (16 characters or fewer). Keep stable series and episode IDs. Run bash shorts/run.sh make. See AUTOMATION.md for directing, performance rules and review format.
 
@@ -54,9 +54,13 @@ Confirm the trigger, time zone, connected environment and permissions in Antigra
 
 Plan checks up to 200 recent uploads. It chooses today's slot with more than two hours of lead time, otherwise the next Monday, Wednesday or Friday, with a maximum of one future slot beyond today. A scheduled video uses private visibility plus publishAt. Existing slots and recently used scripts, titles and tags are checked again immediately before upload. Local marker files guard retries in the same workspace only. The API cannot prevent races between independent publishers. Check Studio after any uncertain upload, especially if a runner is replaced. Stop by disabling the automation and unsetting IW_LIVE. This does not cancel scheduled videos already in Studio.
 
+## Second pilot
+
+See [CLIPS.md](CLIPS.md) for original commentary over verified CC BY footage. This pilot shares InnerWorks release slots with the animation workflow. It requires its own opt-in and verified review.
+
 ## Credits and references
 
 - [laSenu/roblox-in-this-town](https://github.com/laSenu/roblox-in-this-town), MIT. The original guide and license are bundled in .agents/skills/roblox-in-this-town. Its directing methods are adapted for this renderer.
 - [Mr Quad's workflow](https://www.youtube.com/watch?v=tLwUxViXynU) inspired the multi-pass checks. No third-party footage, audio or character assets are included.
-- [Piper](https://github.com/OHF-Voice/piper1-gpl) installed as a separate dependency. [LJ Speech model card](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/ljspeech/medium/MODEL_CARD). Model weights are downloaded separately and verified. Check rights for any substituted voices.
+- [Kokoro ONNX](https://github.com/thewh1teagle/kokoro-onnx) and [model information](https://huggingface.co/hexgrad/Kokoro-82M). The pinned voice pack and model require roughly 354 MB on first use. Further renders use local assets and cached takes. No paid speech API.
 - [Antigravity automations](https://antigravity.google/docs/commands/automation/) · [YouTube uploads](https://developers.google.com/youtube/v3/docs/videos/insert) · [OAuth](https://developers.google.com/identity/protocols/oauth2) · [YouTube Analytics](https://developers.google.com/youtube/analytics/channel_reports)

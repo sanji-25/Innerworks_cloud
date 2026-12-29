@@ -6,7 +6,10 @@ from PIL import Image
 OUT=Path('out')
 VIDEO=OUT/'episode.mp4'
 def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    h=hashlib.sha256()
+    with path.open('rb') as src:
+        for chunk in iter(lambda:src.read(1048576),b''):h.update(chunk)
+    return h.hexdigest()
 def verify():
     meta=json.loads(subprocess.check_output(['ffprobe','-v','error','-of','json','-show_streams',str(VIDEO)]))
     video,audio=meta['streams']

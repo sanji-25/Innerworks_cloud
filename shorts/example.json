@@ -8,35 +8,44 @@
   "palette": "sunset",
   "badge": "SECONDS",
   "number": 1,
-  "ending": "ONE SECOND LEFT",
+  "ending": "THE LAST SECOND",
   "shots": [
     [
       "town",
-      "In this town, time is money. Mira had one second left."
+      "In this town, you pay with time. Mira had one second left."
     ],
     [
       "mentor",
-      "The clockmaker offered her a fortune for it. She said no."
+      "Sell me that second, Mira. I’ll give you a hundred years."
     ],
     [
       "attack",
-      "His guard struck. Mira spent her last second freezing his fist."
+      "She refused. His guard swung. Mira froze his fist in midair."
     ],
     [
       "catch",
-      "Inside his glove, a hundred stolen years were still ticking."
+      "Wait. Those years inside his glove... I know who they belong to!"
     ],
     [
       "return",
-      "She threw them back to their owners."
+      "She sent every stolen year home."
     ],
     [
       "mark",
-      "Her wrist blinked. One second had refused to leave."
+      "My clock should be empty. Whose second is this?"
     ],
     [
       "shadow",
-      "It belonged to the shadow standing right behind her."
+      "Mine. You thought I was your shadow? Mira, you’re mine."
     ]
+  ],
+  "speakers": [
+    "narrator",
+    "clockmaker",
+    "narrator",
+    "mira",
+    "narrator",
+    "mira",
+    "shadow"
   ]
 }

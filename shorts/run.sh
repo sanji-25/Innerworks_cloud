@@ -23,6 +23,9 @@ case "${1:-demo}" in
     fi
     rm -f out/verified.json out/review.json out/episode.mp4
     python prep.py "$src"
+    if command -v blender >/dev/null && [ dial.py -nt .cache/dial.png ]; then
+      blender -b -t 4 --python-exit-code 1 -P dial.py
+    fi
     python looks.py
     python render.py --preview
     python render.py
@@ -31,6 +34,7 @@ case "${1:-demo}" in
     ;;
   compare) python compare.py out/previous.mp4 ;;
   plan|publish|auth) python publisher.py "$@" ;;
+  clips) shift; python clips.py "$@" ;;
   test) python -m unittest -v ;;
-  *) echo "Use skills, demo, make, compare, plan, publish, auth or test"; exit 1 ;;
+  *) echo "Use clips, skills, demo, make, compare, plan, publish, auth or test"; exit 1 ;;
 esac

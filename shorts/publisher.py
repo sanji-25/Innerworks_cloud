@@ -113,11 +113,16 @@ def publish(api,playlist):
     stamp=target.astimezone(UTC).isoformat().replace('+00:00','Z')
     marker=OUT/('upload-'+ep['id']+'.json')
     body={'snippet':{'title':ep['title'],'categoryId':'1','defaultLanguage':'en',
-          'description':ep['description']+'\n\nOriginal InnerWorks animation. Synthetic narration with Piper, LJ Speech. #Shorts',
+          'description':ep['description']+'\n\nOriginal InnerWorks animation. Synthetic narration with Kokoro. #Shorts',
           'tags':['iw-'+ep['id'],'script-'+fingerprint(ep),ep['series'],'Part '+str(ep['part'])]},
           'status':{'privacyStatus':'private','publishAt':stamp,'selfDeclaredMadeForKids':False}}
+    upload(api,body,marker,target,VIDEO)
+
+def upload(api,body,marker,target,video):
+    require(os.environ.get('IW_LIVE')=='YES','Live publishing disabled')
+    stamp=body['status']['publishAt']
     from googleapiclient.http import MediaFileUpload
-    media=MediaFileUpload(str(VIDEO),mimetype='video/mp4',resumable=True,chunksize=4194304)
+    media=MediaFileUpload(str(video),mimetype='video/mp4',resumable=True,chunksize=4194304)
     request=api.videos().insert(part='snippet,status',body=body,media_body=media)
     with marker.open('x') as f:json.dump({'slot':stamp,'state':'uncertain'},f)
     response=None

@@ -10,6 +10,8 @@ CLOCK=TIM['badge'].upper()=='SECONDS'; W,H,FPS=480,854,30
 lib=ctypes.CDLL(str(ROOT/'.cache/raster.so'));lib.raster.argtypes=[ctypes.c_int,ctypes.c_int,ctypes.c_int,ctypes.c_void_p,ctypes.c_void_p,ctypes.c_void_p,ctypes.c_void_p]
 lib.raster_keep.argtypes=lib.raster.argtypes
 CACHE={}
+DIAL=Image.open(ROOT/'.cache/dial.png').convert('RGBA').resize((124,124),Image.Resampling.LANCZOS) if (ROOT/'.cache/dial.png').is_file() else None
+
 def v(*a):return np.array(a,np.float32)
 def norm(x):return x/(np.linalg.norm(x)+1e-8)
 def rgb(s):return np.array([int(s[i:i+2],16) for i in (0,2,4)],np.float32)
@@ -51,7 +53,7 @@ class World:
   self.add(t@R.T+np.asarray(p,np.float32),n@R.T,c)
  def add(self,t,n,c):
   lightness=.38+.80*np.maximum(0,n@light)+.39*np.maximum(0,n@rim)+.045*np.maximum(0,n[:,2])
-  cc=np.clip(rgb(c)[None,:]*lightness[:,None]+np.array([6,7,12]),0,255).astype(np.uint8)
+  cc=np.clip(rgb(c)[None,:]*lightness[:,None]+np.array([6,7,12])+np.maximum(0,n@rim)[:,None]**4*v(22,32,46),0,255).astype(np.uint8)
   self.T.append(np.asarray(t,np.float32));self.C.append(cc)
  def beam(self,a,b,width,deep,c,r=.02):
   a=np.asarray(a,np.float32);b=np.asarray(b,np.float32);z=norm(b-a);x=norm(np.cross(v(0,1,0),z))
@@ -127,7 +129,7 @@ def trans(u,*keys):
  for (a,x),(b,y) in zip(keys,keys[1:]):
   if u<=b:return mix(x,y,smooth((u-a)/(b-a)))
  return keys[-1][1]
-def actor(w,pos,yaw,p,kind,face,t,tilt=0,mark=False):
+def actor(w,pos,yaw,p,kind,face,t,tilt=0,mark=False,jaw=None):
  skins=['E4B77F','9D5E41','D5C4AB'];coats=['256779','A42F42','EAE3D1'];trims=['91F0CE','F4BA5E','775B34'];hair=['183443','DDDCEB','B7C1CA'];pants=['293C4C','3C253D','536078']
  s,c,tr,ha,pa=[l[kind] for l in [skins,coats,trims,hair,pants]];R=rz(yaw)@rx(tilt);drop=float(p[-2]);body=rx(float(p[-1]));pos=np.asarray(pos,np.float32);sc=[.88,1.12,1.04][kind]
  if CLOCK and kind==0:
@@ -166,6 +168,10 @@ def actor(w,pos,yaw,p,kind,face,t,tilt=0,mark=False):
   sd=2*j-1;w.beam(q((sd*.13,0,.72-drop)),q(k),.21,.23,pa,.032);w.beam(q(k),q(ank),.19,.20,pa,.028)
   box((ank[0],ank[1]-.075,ank[2]-.012),(.25,.35,.15),'1B2C45',.035)
   w.beam(q(up((sd*.32,0,1.3))),q(up(e)),.215,.23,c,.03);w.beam(q(up(e)),q(up(hand)),.174,.18,s,.025)
+  if kind==1 and j==1:
+   box(hand,(.263,.245,.257),'723444',.048,upper=True)
+   box(hand+v(0,0,.10),(.248,.21,.074),'FFD06A',.025,upper=True)
+   box(hand+v(.133,0,.01),(.026,.133,.13),'8CFBFF',.01,upper=True)
   box(hand,(.185,.18,.19),s,.035,upper=True)
   if j==1:
    box(hand+v(0,.035,.02),(.19,.17,.055),'38536D',.012,upper=True)
@@ -201,7 +207,7 @@ def actor(w,pos,yaw,p,kind,face,t,tilt=0,mark=False):
   box((x,y,1.72),(.045,.024,.018 if blink else .070),'192B40',.007,upper=True)
   if not blink:box((x-.009,y-.017,1.736),(.013,.012,.016),'F6F6E9',.003,upper=True)
   box((x,y-.009,1.803),(.10,.024,.025),ha,.005,ry(sd*(.25 if face=='shock' else -.30)),True)
- box((0,-.244,1.60),(.086,.025,.075 if face=='shock' else .018),'563443' if face=='shock' else '233347',.012,upper=True)
+ box((0,-.244,1.60),(.086,.025,.016+.082*jaw if jaw is not None else (.075 if face=='shock' else .018)),'563443' if face=='shock' else '233347',.012,upper=True)
  if kind==1:
   box((.16,-.247,1.67),(.025,.015,.11),'654040',.004,ry(-.28),True)
   box((-.12,-.25,1.72),(.044,.017,.030),'E27D61',.005,upper=True)
@@ -246,7 +252,7 @@ def capt(im,i,u,beat):
  d=ImageDraw.Draw(im,'RGBA')
  if i==7:
   title(d,(240,594),TIM['ending'].upper(),50,'#FFFFFF',4)
-  title(d,(240,648),'SUBSCRIBE FOR MORE',29,'#84F5FF',3)
+
   return
  words=TIM['lines'][beat].split()
  weights=np.array([max(3,len(w))**.72 for w in words]); ends=np.cumsum(weights)/weights.sum()
@@ -256,7 +262,7 @@ def capt(im,i,u,beat):
  phase=(u-(ends[j-1] if j else 0))*D[beat]
  size=int(41+4*math.exp(-phase*26))
  while ImageFont.truetype(fontpath,size).getlength(word)>400:size-=1
- d.text((240,630),word,font=ImageFont.truetype(fontpath,size),fill='white',anchor='mm',stroke_width=5,stroke_fill='#09080b')
+ d.text((240,630),word,font=ImageFont.truetype(fontpath,size),fill={'mira':'#94F9FF','clockmaker':'#FFDC89','shadow':'#FFB2D6'}.get(TIM['speakers'][beat],'white'),anchor='mm',stroke_width=5,stroke_fill='#09080b')
  if i==1 and u>.57:title(d,(240,165),str(TIM['number'])+' '+TIM['badge'].rstrip('S'),47,'#ffdd88',3)
 Y,X=np.mgrid[:H,:W].astype('f')
 edge=np.clip(1.05-.27*((X/W-.48)**2*4+(Y/H-.43)**2*3),.55,1)[:,:,None]
@@ -270,7 +276,7 @@ def frame(ts):
  elif i==1:
   h=trans(u,(0,IDLE),(.47,MARK),(1,MARK));hy=.15;mark=u>.65;rpos=v(1.62,.2,0);r=WIND
  elif i==2:
-  if CLOCK:u=float(np.interp(u,[0,.19,.42,.68,1],[0,.2,.21,.72,1]))
+  if CLOCK:u=float(np.interp(u,[0,.33,.43,.88,1],[0,.14,.20,.21,.22]))
   # Staggered timing: rush, wind-up, committed jab, evasive step, recovery, second blast.
   h=trans(u,(0,GUARD),(.10,GUARD),(.215,DUCK),(.42,SIDESTEP),(.55,GUARD),(.69,GUARD),(.84,DUCK),(1,CATCH))
   r=trans(u,(0,GUARD),(.14,WIND),(.205,PUNCH),(.37,GUARD),(.48,WIND),(.56,GUARD),(.68,WIND),(.81,PUNCH),(1,PUNCH))
@@ -291,11 +297,17 @@ def frame(ts):
   h=MARK;hy=.08;mark=True;hf='shock';ex=True;rpos=v(2.48,.4,0);rt=-1.35;r=FALL
  elif i>=6:
   h=trans(u,(0,MARK),(.55,DUCK),(1,GUARD)) if i==6 else trans(u,(0,GUARD),(.36,MARK),(1,MARK));hy=.04;hpos=v(-.75,-.15,0);mark=True;hf='shock';entity=True;rpos=v(4.8,1,0)
+ role=TIM['speakers'][beat] if beat<7 else ''
+ jaw=TIM['jaw'][min(899,int(ts*30))]
+ if role=='mira':
+  hf='serious'
+  hy+=.08*math.sin(ts*4)
+  ht=.025*jaw
  w=World()
  for pos in [hpos,rpos]:shadow(w,pos)
  if i==4 and u>.52:
   for j in range(1,7):shadow(w,rpos+v(.28*j*f,.086*j*f,0))
- hp=actor(w,hpos,hy,h,0,hf,ts,ht,mark);rp=actor(w,rpos,rr,r,1,rf,ts,rt)
+ hp=actor(w,hpos,hy,h,0,hf,ts,ht,mark,jaw if role=="mira" else None);rp=actor(w,rpos,rr,r,1,rf,ts,rt)
  ranks=[(hpos,TIM['number'])]
  if CLOCK and i in (2,3,4):
   for tick in range(12):
@@ -305,11 +317,14 @@ def frame(ts):
   for j in range(5):
    p=v((-1)**j*(1.0+.12*j),-.5+j*1.1+.15*math.sin(ts+j),0);ranks.append((p,[7,91,43,8,65][j]));actor(w,p,-.12 if j%2 else 3.05,walk(ts+j),j%3,'serious',ts+j)
  if ex:
-  ep=v(-1.86+.18*smooth(u),.02,0);actor(w,ep,.24,MARK,2,'shock',ts)
+  ep=v(-1.86+.18*smooth(u),.02,0);actor(w,ep,.24+.12*math.sin(ts*3),trans(u,(0,IDLE),(.38,MARK),(1,MARK)),2,'serious',ts,.035*jaw,jaw=jaw if role=='clockmaker' else None)
  if entity and (i==6 or u<.34):
   rise=smooth(u*1.35) if i==6 else 1;z=1.55+.70*rise
   w.box((-.55,1.35,1.38),(.94,.57,1.82),'121B36',.10)
   w.box((-.55,1.35,z),(.91,.65,.74),'141E38',.13)
+  if role=='shadow':
+   for j in range(-3,4):
+    w.box((-.55+j*.043,1.016,z-.104),(.025,.026,.011+jaw*(.089-.019*abs(j))),'FF84BC',.004)
   for sd in [-1,1]:
    w.box((-.55+sd*.26,1.018,z+.09),(.20,.03,.005+.069*(smooth((u-.56)*12) if i==6 else 1)),'FB5D99' if i==7 or u>.56 else '141E38',.010,ry(sd*.18))
    w.beam((-.55+sd*.34,1.35,z+.23),(-.55+sd*.70,1.35,z+.74),.19,.17,'202943',.027)
@@ -322,14 +337,20 @@ def frame(ts):
   c+=v(-.65*(1-local),1.5*local,.6*(1-local))
  if i==0 and k==1:
   c=hpos+v(.65,1.98,1.38);t=hpos+v(0,0,1.45);fov=38
+ if i==1 and k==0:t=hpos+v(0,0,1.08)
  if i==1 and k==1:c=v(-.46,-2.02,1.81);t=v(-1.05,-.08,1.49);fov=35
  if i==2 and u<.115:c=rpos+v(-1.74,-.96,1.16);t=rpos+v(0,0,1.53);fov=38
  if i==2 and u>.72:c=v(.35,-6.65,1.66);t=v(-.13,0,1.38);fov=49
  if i==3 and k==1:c=v(.13,-1.88,1.41);t=v(-1.02,-.11,1.48);fov=34
  if i==4 and u>.52:
   fall=smooth((u-.52)/.32);c=v(1.95,-5.26,2.21+fall*1.54);t=v(1.69,.17,1.28-.88*fall);fov=49
- if i==5 and k==1:c=ep+v(.54,-1.89,1.56);t=ep+v(.03,0,1.51);fov=35
- if i==6 and u<.49:c=hpos+v(.1,-2.04,1.26);t=hpos+v(0,0,1.58);fov=36
+ if i==5 and (k==1 or u>.31):c=ep+v(.18,-2.48,1.74);t=ep+v(.03,0,1.63);fov=36
+ if i==6 and u<.25:c=hpos+v(.1,-2.04,1.26);t=hpos+v(0,0,1.58);fov=36
+ if i==2 and CLOCK and .19<u<.215:
+  arc=smooth((spoken-.43)/.45)
+  c=v(-1.65+2.12*arc,-3.92,1.63+.18*arc);t=v(-.69,-.18,1.16);fov=43
+ if i==6 and u>.63:
+  c=v(-.36,-2.45,2.27);t=v(-.55,1.35,2.18);fov=35
  cstep=local; c+=v(.08*math.sin(cstep*math.pi/2),.15*smooth(cstep),.022*math.sin(cstep*math.pi));t+=v(.025*math.sin(cstep*math.pi),0,.02*smooth(cstep))
  
  fw=norm(t-c);rtv=norm(np.cross(fw,v(0,0,1)));up=norm(np.cross(rtv,fw));f=H*.5/math.tan(math.radians(fov)/2)
@@ -368,7 +389,7 @@ def frame(ts):
    for j in range(1,6):
     x,y,s=pt(orb+v((1 if i==2 else -1)*j*.16,0,.03*math.sin(j+ts*8)));r=s*.075*(1-j/7)
     gd.ellipse((x-r,y-r,x+r,y+r),fill=(*oc,int(135*(1-j/7))))
- if mark and i>=3:glow(hp,.23+.07*math.sin(ts*17),(104,233,255))
+ if mark and i>=3:glow(hp,.18+.04*math.sin(ts*17),(104,233,255))
  # Action accents: foot dust, punch trails, attack impact bloom, not static slides.
  if i==2 and .12<u<.46 or i==4 and .36<u<.78:
   for j in range(12):
@@ -459,6 +480,7 @@ def frame(ts):
   for tick in range(12):
    a=tick*math.pi/6
    d.line((cx+43*math.cos(a),cy+43*math.sin(a),cx+51*math.cos(a),cy+51*math.sin(a)),fill='#ffcf74',width=3)
+  if DIAL:im.paste(DIAL,(cx-62,cy-62),DIAL)
   a=(u*10 if i==3 else u*2)*math.pi*(-1 if i==4 else 1)
   d.line((cx,cy,cx+41*math.sin(a),cy-41*math.cos(a)),fill='#ffe9c0',width=4)
   title(d,(240,185),('1 SECOND' if i==0 else ('100 YEARS' if i==3 else 'RETURNED')),26,'#ffe9c0')
@@ -478,7 +500,15 @@ BASE_TOWN=bg([115,170,216],[255,217,167],False);BASE_ARENA=bg([110,158,204],[244
 def render_one(j):
  folder=P/'frames';name=folder/f'{j:05d}.jpg'
 
- temp=folder/f'{j:05d}.tmp';frame(j/FPS).save(temp,format='JPEG',quality=88,subsampling=0);temp.replace(name)
+ ts=j/FPS
+ im=frame(ts)
+ beat=min(7,int(np.searchsorted(B[1:],ts,side='right')))
+ scene=TIM['scene'][beat]
+ phase=(ts-B[beat])/D[beat]
+ if (scene==2 and .335<phase<.425) or (scene==4 and .56<phase<.82):
+  # Short shutter interval on high velocity moves only.
+  im=Image.blend(im,Image.blend(frame(ts-.006),frame(ts+.006),.5),.45)
+ temp=folder/f'{j:05d}.tmp';im.save(temp,format='JPEG',quality=96,subsampling=0);temp.replace(name)
  return j
 def main():
  if '--preview' in sys.argv:

@@ -7,3 +7,4 @@ out/
 *secret*.json
 *credentials*.json
 episode.json
+clips-private/
