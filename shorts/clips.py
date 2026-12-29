@@ -120,6 +120,10 @@ def make(api=None):
     (ROOT/'review.json').write_text(json.dumps(dict(files=receipt(),start=start,slot='',**dict.fromkeys(CHECKS,False)),indent=2))
     print('Review',DRAFT,'start',start,attribution)
 
+def commentary_slot(target):
+    local=target.astimezone(yt.IST)
+    return local.weekday()==4 and local>=datetime(2027,1,8,19,tzinfo=yt.IST)
+
 def schedule(api,playlist):
     yt.require(os.getenv('IW_LIVE')=='YES' and os.getenv('IW_CLIPS_LIVE')=='YES','Clips disabled')
     story=read(SPEC)
@@ -137,6 +141,7 @@ def schedule(api,playlist):
         yt.require(tag not in sn.get('tags',[]) and sn['title'].casefold()!=title.casefold(),'Duplicate clip')
     target=yt.slot(datetime.now(yt.UTC),items)
     yt.require(target and target.isoformat()==review['slot'],'Slot unavailable')
+    yt.require(commentary_slot(target),'Reserved for original animation')
     body=dict(snippet=dict(title=title,description=source+'\nSynthetic commentary with Kokoro. #Shorts',tags=[tag],categoryId='27'),
               status=dict(privacyStatus='private',publishAt=target.astimezone(yt.UTC).isoformat().replace('+00:00','Z'),selfDeclaredMadeForKids=False))
     yt.upload(api,body,ROOT/(tag+'.json'),target,DRAFT)

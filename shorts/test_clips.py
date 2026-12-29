@@ -63,9 +63,15 @@ class Pilot(unittest.TestCase):
         with patch.dict(os.environ,IW_LIVE='YES',IW_CLIPS_LIVE='NO'),self.assertRaises(ValueError):
             clips.schedule(None,None)
 
+    def test_animation_priority(self):
+        for date in ('2027-01-01','2027-01-04','2027-01-06','2027-01-11'):
+            self.assertFalse(clips.commentary_slot(yt.parse(date+'T19:00:00+05:30')))
+        self.assertTrue(clips.commentary_slot(yt.parse('2027-01-08T13:30:00Z')))
+        self.assertFalse(clips.commentary_slot(yt.parse('2027-01-08T23:30:00Z')))
+
     def test_publish_gates(self):
         title='Scene analysis'
-        when=yt.parse('2026-12-30T19:00:00+05:30')
+        when=yt.parse('2027-01-08T19:00:00+05:30')
         review=dict.fromkeys(clips.CHECKS,True)
         review.update(slot=when.isoformat(),files={'source':'good'})
         story=dict(title=title,video_id='12345678901')
