@@ -1,0 +1,52 @@
+{
+  "id": "lantern-debt-1",
+  "series": "The Lantern Debt",
+  "part": 1,
+  "renderer": "lantern_debt",
+  "title": "Every Broken Promise Steals a Lantern Overhead #Shorts",
+  "description": "In Emberharbor, every promise lights a lantern in the sky. Courier Taro risks everything to guard his sister Nori's last flame — until the final stolen lantern drops at his feet.",
+  "audience": "general",
+  "palette": "amber_dusk",
+  "mood": "twilight",
+  "badge": "LANTERNS",
+  "number": 1,
+  "ending": "PROMISE KEPT",
+  "thumbnail_time": 0.25,
+  "thumbnail_text": "1 BROKEN PROMISE",
+  "voice": "lessac",
+  "character_voice": "ryan",
+  "seed": 17,
+  "pass_rev": 2,
+  "hashtags": ["#Shorts", "#Animation", "#InThisTown", "#3DAnimation", "#FantasyStory", "#InnerWorks"],
+  "accent_words": ["promise", "steals", "lantern", "last", "debt", "pay", "cracks", "stolen", "soar", "glow", "never", "leave", "broken", "tag"],
+  "shots": [
+    [
+      "rule_hook",
+      "In this town, every broken promise steals a lantern overhead."
+    ],
+    [
+      "world_hero",
+      "Courier Taro guards his sister Nori's very last golden flame."
+    ],
+    [
+      "conflict",
+      "The Tollman blocks the bridge and growls, \"Pay the debt.\""
+    ],
+    [
+      "action_clash",
+      "Taro ducks his iron hook, parries wide, and cracks the cage."
+    ],
+    [
+      "swarm_reveal",
+      "Dozens of stolen promises burst free and soar across town."
+    ],
+    [
+      "payoff",
+      "Nori's warm glow returns, until one lantern drops before Taro."
+    ],
+    [
+      "twist_tag",
+      "Its brass tag holds his own oath: never leave her alone."
+    ]
+  ]
+}

@@ -510,7 +510,39 @@ def render_one(j):
   im=Image.blend(im,Image.blend(frame(ts-.006),frame(ts+.006),.5),.45)
  temp=folder/f'{j:05d}.tmp';im.save(temp,format='JPEG',quality=96,subsampling=0);temp.replace(name)
  return j
+def _run_modular():
+ from scenes.lantern_debt import LanternDebtRenderer
+ from metadata import build_metadata, export_thumbnails
+ r=LanternDebtRenderer(TIM)
+ folder=P/'frames';folder.mkdir(exist_ok=True)
+ if '--preview' in sys.argv:
+  pp=P/'preview';pp.mkdir(exist_ok=True)
+  for a in range(12):r.frame(a/4).save(pp/f'hook_{a:02}.jpg',quality=95)
+  for i,d in enumerate(r.D):
+   for j,u in enumerate([.18,.42,.74]):r.frame(float(r.B[i]+d*u)).save(pp/f'{i:02}_{j}.jpg',quality=90)
+  export_thumbnails(TIM, r.frame)
+  build_metadata(TIM)
+  return
+ n=round(r.total*FPS)
+ global _MOD_R
+ _MOD_R=r
+ import multiprocessing as mp
+ with mp.get_context('fork').Pool(min(4,os.cpu_count() or 2)) as pool:
+  for j in pool.imap(_render_mod_one,range(n),chunksize=6):
+   if j%60==0:print('frame',j,'/',n,flush=True)
+ export_thumbnails(TIM, r.frame)
+ build_metadata(TIM)
+ subprocess.run(['ffmpeg','-y','-hide_banner','-loglevel','error','-framerate',str(FPS),'-i',str(folder/'%05d.jpg'),'-i',str(P/'mix.wav'),'-vf','scale=1080:1920:flags=lanczos,setsar=1','-map','0:v','-map','1:a','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k','-ar','44100','-shortest','-movflags','+faststart',str(P/'episode.mp4')],check=True)
+ print('DONE 1080x1920',flush=True)
+_MOD_R=None
+def _render_mod_one(j):
+ folder=P/'frames';name=folder/f'{j:05d}.jpg'
+ temp=folder/f'{j:05d}.tmp';_MOD_R.frame(j/FPS).save(temp,format='JPEG',quality=90,subsampling=0);temp.replace(name)
+ return j
 def main():
+ if TIM.get('renderer')=='lantern_debt':
+  _run_modular()
+  return
  if '--preview' in sys.argv:
   pp=P/'preview';pp.mkdir(exist_ok=True)
   for a in range(12):frame(a/4).save(pp/f'hook_{a:02}.jpg',quality=95)
@@ -522,6 +554,7 @@ def main():
  with mp.get_context('fork').Pool(min(6,os.cpu_count() or 2)) as pool:
   for j in pool.imap(render_one,range(n),chunksize=8):
    if j%60==0:print('frame',j,'/',n,flush=True)
- subprocess.run(['ffmpeg','-y','-hide_banner','-loglevel','error','-framerate',str(FPS),'-i',str(folder/'%05d.jpg'),'-i',str(P/'mix.wav'),'-vf','scale=720:1280:flags=lanczos','-map','0:v','-map','1:a','-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p','-c:a','aac','-b:a','112k','-shortest','-movflags','+faststart',str(P/'episode.mp4')],check=True)
+ subprocess.run(['ffmpeg','-y','-hide_banner','-loglevel','error','-framerate',str(FPS),'-i',str(folder/'%05d.jpg'),'-i',str(P/'mix.wav'),'-vf','scale=720:1280:flags=lanczos,setsar=1','-map','0:v','-map','1:a','-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p','-c:a','aac','-b:a','112k','-shortest','-movflags','+faststart',str(P/'episode.mp4')],check=True)
  print('DONE',flush=True)
 if __name__=='__main__':main()
+

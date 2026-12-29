@@ -1,0 +1,157 @@
+name: InnerWorks Shorts Automation
+
+on:
+  schedule:
+    # Monday, Wednesday, Friday at 09:00 Asia/Kolkata (03:30 UTC)
+    # Produces drafts well ahead of the 19:00 IST (13:30 UTC) release slot.
+    - cron: '30 3 * * 1,3,5'
+  push:
+    branches: [main]
+    paths:
+      - 'shorts/**'
+      - '.github/workflows/innerworks-shorts.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'shorts/**'
+      - '.github/workflows/innerworks-shorts.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Run mode (test, plan, dry-run, produce)'
+        required: true
+        default: 'dry-run'
+        type: choice
+        options:
+          - test
+          - plan
+          - dry-run
+          - produce
+      episode_file:
+        description: 'Episode JSON path relative to shorts/ (used for dry-run / produce)'
+        required: false
+        default: 'queue/lantern-debt-1.json'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: innerworks-shorts-main
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Automated Tests & Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install free system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3 python3-venv g++ ffmpeg fonts-dejavu-extra fonts-dejavu-core
+
+      - name: Cache Python virtualenv packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-shorts-${{ hashFiles('shorts/requirements.txt') }}
+
+      - name: Run unit tests
+        run: bash shorts/run.sh test
+
+  production:
+    name: Draft Production & Gated Release
+    needs: test
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Credentials come strictly from repository Secrets (never committed).
+      # IW_LIVE remains unset/NO unless the owner explicitly sets it to YES.
+      IW_CHANNEL_ID: ${{ secrets.IW_CHANNEL_ID }}
+      IW_YOUTUBE_JSON: ${{ secrets.IW_YOUTUBE_JSON }}
+      IW_LIVE: ${{ secrets.IW_LIVE }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install free system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3 python3-venv g++ ffmpeg fonts-dejavu-extra fonts-dejavu-core
+
+      - name: Cache Piper voice models & pip cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            shorts/.cache/*.onnx
+            shorts/.cache/*.onnx.json
+          key: piper-models-v1-${{ hashFiles('shorts/audio_fx.py', 'shorts/requirements.txt') }}
+
+      - name: Check YouTube schedule & analytics (read-only if authorized)
+        id: plan_check
+        run: |
+          MODE="${{ github.event.inputs.mode || 'dry-run' }}"
+          if [ "$MODE" = "test" ]; then
+            echo "Skipping plan in test mode."
+            exit 0
+          fi
+          if [ -n "$IW_CHANNEL_ID" ] && [ -n "$IW_YOUTUBE_JSON" ]; then
+            echo "auth_ready=true" >> "$GITHUB_OUTPUT"
+            bash shorts/run.sh plan | tee shorts_plan.txt
+          else
+            echo "auth_ready=false" >> "$GITHUB_OUTPUT"
+            echo "YouTube OAuth secrets not configured; running in offline dry-run mode." | tee shorts_plan.txt
+          fi
+
+      - name: Render queued episode draft
+        if: (github.event.inputs.mode || 'dry-run') != 'test' && (github.event.inputs.mode || 'dry-run') != 'plan'
+        run: |
+          EP="${{ github.event.inputs.episode_file || 'queue/lantern-debt-1.json' }}"
+          case "$EP" in
+            *..*|/*) echo "Invalid episode path: $EP"; exit 1 ;;
+            queue/*.json) ;;
+            *) echo "Episode path must be queue/*.json: $EP"; exit 1 ;;
+          esac
+          if [ ! -f "shorts/$EP" ]; then
+            echo "Episode file shorts/$EP not found; falling back to demo dry-run check."
+            bash shorts/run.sh demo
+          else
+            cp "shorts/$EP" shorts/episode.json
+            bash shorts/run.sh make
+          fi
+
+      - name: Verify draft safeguards (never publish without IW_LIVE=YES and genuine review.json)
+        run: |
+          MODE="${{ github.event.inputs.mode || 'dry-run' }}"
+          if [ "$MODE" = "produce" ] && [ "$IW_LIVE" = "YES" ] && [ -f shorts/out/review.json ]; then
+            bash shorts/run.sh publish
+          else
+            echo "Publishing held safely (mode=$MODE, live_enabled=$( [ "$IW_LIVE" = "YES" ] && echo yes || echo no ), review_present=$( [ -f shorts/out/review.json ] && echo yes || echo no ))."
+          fi
+
+      - name: Archive private draft artifacts for review
+        if: always() && (github.event.inputs.mode || 'dry-run') != 'test'
+        uses: actions/upload-artifact@v4
+        with:
+          name: innerworks-draft-${{ github.run_id }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            shorts_plan.txt
+            shorts/out/episode.mp4
+            shorts/out/thumbnail.jpg
+            shorts/out/thumbnail_clean.jpg
+            shorts/out/review.jpg
+            shorts/out/looks.jpg
+            shorts/out/comparison.jpg
+            shorts/out/direction.json
+            shorts/out/metadata.json
+            shorts/out/verified.json
+            shorts/out/listen.wav
+            shorts/out/scan.log

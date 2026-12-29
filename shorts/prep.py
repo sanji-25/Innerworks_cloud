@@ -11,6 +11,16 @@ out = Path('out')
 out.mkdir(exist_ok=True)
 names = ['town','mark','attack','catch','return','mentor','shadow']
 def prepare(ep):
+    if ep.get('renderer') == 'lantern_debt':
+        if not (len(ep.get('shots', [])) == 7 and all(s.strip() for _, s in ep['shots'])
+                and len(ep.get('ending', '')) <= 20 and len(ep.get('title', '')) <= 95
+                and ep.get('part') in range(1, 6) and ep.get('audience') == 'general'):
+            raise ValueError('Check modular episode fields against queue/lantern-debt-1.json')
+        subprocess.run(['g++','-std=c++17','-O3','-shared','-fPIC','raster.cpp','-o','.cache/raster.so'],check=True)
+        from audio_fx import synthesize_episode_audio
+        ep['out_w'], ep['out_h'] = 1080, 1920
+        synthesize_episode_audio(ep, cache, out)
+        return
     shots = ep['shots']
     if not (len(shots)==7 and all(k in names and s.strip() for k,s in shots)
             and len(ep['ending'])<=16 and len(ep['badge'])<=10
