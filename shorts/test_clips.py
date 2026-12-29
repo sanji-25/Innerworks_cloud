@@ -14,9 +14,26 @@ class Pilot(unittest.TestCase):
         clips.find(api,'animation')
         self.assertEqual(api.search().list.call_args.kwargs['videoLicense'],'creativeCommon')
 
+    def test_popular_creators(self):
+        from tempfile import TemporaryDirectory
+        api=MagicMock()
+        records=[dict(id=str(i),snippet=dict(title='Film',channelId=owner,channelTitle=owner),
+                      status=dict(license='creativeCommon',privacyStatus='public'),statistics=dict(viewCount=str(i)))
+                 for i,owner in enumerate(['a','b','c','d','e','ours','f'],1)]
+        records[-1]['status']['license']='youtube'
+        api.search().list.return_value.execute.return_value={'items':[dict(id=dict(videoId=r['id'])) for r in records]}
+        api.videos().list.return_value.execute.return_value={'items':records}
+        with TemporaryDirectory() as root,patch.object(clips,'ROOT',Path(root)),patch.dict(os.environ,IW_CHANNEL_ID='ours'):
+            (Path(root)/'blocked.txt').write_text('e 4')
+            with patch('builtins.print'):
+                leads=clips.find(api,'animation')
+            self.assertEqual([v['views'] for v in leads],[3,2,1])
+            self.assertEqual(api.search().list.call_args.kwargs['order'],'viewCount')
+            self.assertFalse(clips.eligible(records[4]))
+
     def test_rights(self):
         api=MagicMock()
-        record={'snippet':dict(channelTitle='Author',title='Film'),
+        record={'id':'12345678901','snippet':dict(channelId='author',channelTitle='Author',title='Film'),
                 'status':dict(privacyStatus='public',license='youtube')}
         api.videos().list.return_value.execute.return_value={'items':[record]}
         with self.assertRaises(ValueError):clips.credit(api,'12345678901')
@@ -24,6 +41,23 @@ class Pilot(unittest.TestCase):
         self.assertIn('Film by Author',clips.credit(api,'12345678901'))
         record['status']['privacyStatus']='private'
         with self.assertRaises(ValueError):clips.credit(api,'12345678901')
+
+    def test_tamil(self):
+        api=MagicMock()
+        api.channels().list.return_value.execute.side_effect=[
+            dict(items=[dict(id=str(i),snippet=dict(customUrl=h.lower()))])
+            for i,h in enumerate(clips.CREATORS)]
+        with patch.object(clips,'find',return_value=[1]) as lookup:
+            clips.tamil(api)
+            self.assertEqual([c.args[2] for c in lookup.call_args_list],['0','1'])
+
+    def test_repost(self):
+        api=MagicMock()
+        handle=clips.CREATORS[1]
+        api.channels().list.return_value.execute.return_value=dict(items=[dict(id='official',snippet=dict(customUrl=handle))])
+        api.videos().list.return_value.execute.return_value=dict(items=[dict(id='12345678901',snippet=dict(channelId='copy'),status=dict(license='creativeCommon',privacyStatus='public'))])
+        with self.assertRaisesRegex(ValueError,'Wrong original uploader'):
+            clips.credit(api,'12345678901',handle)
 
     def test_disabled(self):
         with patch.dict(os.environ,IW_LIVE='YES',IW_CLIPS_LIVE='NO'),self.assertRaises(ValueError):

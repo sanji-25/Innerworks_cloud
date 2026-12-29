@@ -7,28 +7,63 @@ import publisher as yt
 from voices import takes
 from inspect_video import digest
 
+CREATORS=('@fundamendals-og','@Kaathadiclub')
 ROOT=Path('clips-private')
 SOURCE=ROOT/'source.mp4'
 DRAFT=ROOT/'commentary.mp4'
 SPEC=ROOT/'story.json'
-CHECKS=('license_checked','source_matches','all_visual_rights','original_analysis',
+CHECKS=('no_known_dispute','license_checked','source_matches','all_visual_rights','original_analysis',
         'listened','captions','framing','general_audience')
 def read(path):
     return json.loads(path.read_text())
 
-def find(api,query,channel=None):
-    params=dict(part='snippet',type='video',videoLicense='creativeCommon',q=query,maxResults=12,order='relevance')
-    if channel: params['channelId']=channel
-    for item in api.search().list(**params).execute().get('items',[]):
-        print(json.dumps(dict(video_id=item['id']['videoId'],creator=item['snippet']['channelTitle'],
-                              title=item['snippet']['title']),ensure_ascii=False))
+def eligible(item):
+    status=item['status']
+    channel=item['snippet']['channelId']
+    blocked=ROOT/'blocked.txt'
+    exclusions=set(blocked.read_text().split()) if blocked.exists() else set()
+    return (status.get('license')=='creativeCommon' and status.get('privacyStatus')=='public'
+            and channel!=os.getenv('IW_CHANNEL_ID') and channel not in exclusions
+            and item['id'] not in exclusions and item['snippet'].get('liveBroadcastContent','none')=='none')
 
-def credit(api,vid):
+def find(api,query,channel=None):
+    params=dict(part='snippet',type='video',videoLicense='creativeCommon',q=query,maxResults=50,order='viewCount')
+    if not query:params.pop('q')
+    if channel: params['channelId']=channel
+    hits=api.search().list(**params).execute().get('items',[])
+    ids=[item['id']['videoId'] for item in hits]
+    if not ids:return []
+    results=api.videos().list(id=','.join(ids),part='snippet,status,statistics').execute()['items']
+    leads=[]
+    for item in results:
+        if not eligible(item) or (channel and item['snippet']['channelId']!=channel):continue
+        info=item['snippet']
+        leads.append(dict(video_id=item['id'],channel_id=info['channelId'],creator=info['channelTitle'],
+                          title=info['title'],views=int(item['statistics'].get('viewCount',0))))
+    leads.sort(key=lambda x:x['views'],reverse=True)
+    for lead in leads[:12]:print(json.dumps(lead,ensure_ascii=False))
+    return leads[:12]
+
+def tamil(api):
+    for handle in CREATORS:
+        channels=api.channels().list(part='id,snippet',forHandle=handle).execute().get('items',[])
+        if len(channels)!=1 or channels[0]['snippet'].get('customUrl','').lower()!=handle.lower():
+            print(handle,'unverified channel, skipped')
+            continue
+        channel=channels[0]['id']
+        if not find(api,'',channel):
+            print(handle,'no eligible matches')
+
+def credit(api,vid,creator=None):
     yt.require(re.fullmatch(r'[A-Za-z0-9_-]{11}',vid),'Expected a YouTube video ID')
     videos=api.videos().list(id=vid,part='snippet,status').execute()['items']
-    yt.require(len(videos)==1 and videos[0]['status'].get('license')=='creativeCommon'
-               and videos[0]['status']['privacyStatus']=='public','Public CC BY source required')
+    yt.require(len(videos)==1 and eligible(videos[0]),'Need an unblocked public CC BY video from another channel')
     info=videos[0]['snippet']
+    if creator is not None:
+        yt.require(creator in CREATORS,'Unknown preferred creator')
+        channels=api.channels().list(part='id,snippet',forHandle=creator).execute().get('items',[])
+        yt.require(len(channels)==1 and channels[0]['id']==info['channelId'] and
+                   channels[0]['snippet'].get('customUrl','').lower()==creator.lower(),'Wrong original uploader')
     return (f"Source: {info['title']} by {info['channelTitle']}\nhttps://youtu.be/{vid}\n"
             "Creative Commons Attribution (CC BY). Edited to vertical, excerpted, original audio removed. "
             "New commentary and captions by InnerWorks.")
@@ -51,7 +86,7 @@ def receipt():
 
 def make(api=None):
     story=read(SPEC)
-    attribution=credit(api,story['video_id']) if api else 'OFFLINE DEMO ONLY'
+    attribution=credit(api,story['video_id'],story.get('creator')) if api else 'OFFLINE DEMO ONLY'
     yt.require(story.get('local_reuse_verified') is True,'Verify local source rights first')
     lines=story['commentary']
     yt.require(len(lines)==7 and all(isinstance(x,str) and 0<len(x)<=110 for x in lines),'Seven commentary lines required')
@@ -91,7 +126,7 @@ def schedule(api,playlist):
     review=read(ROOT/'review.json')
     yt.require(review['files']==receipt() and all(review.get(k) is True for k in CHECKS),'Incomplete or stale review')
     vid=story['video_id']
-    source=credit(api,vid)
+    source=credit(api,vid,story.get("creator"))
     yt.require(source==(ROOT/'credits.txt').read_text(),'Recheck attribution')
     title=story['title']
     yt.require(0<len(title)<=95 and not re.search('[<>]',title+source),'Check title and attribution')
@@ -110,9 +145,10 @@ if __name__=='__main__':
     ROOT.mkdir(exist_ok=True)
     action=sys.argv[1]
     if action=='demo':make()
-    elif action in ('find','make','schedule'):
+    elif action in ('find','tamil','make','schedule'):
         api,playlist,_=yt.connect()
         if action=='find':find(api,*sys.argv[2:])
+        elif action=='tamil':tamil(api)
         elif action=='make':make(api)
         else:schedule(api,playlist)
-    else:raise SystemExit('Use find "topic" [channel_id], make, demo or schedule')
+    else:raise SystemExit('Use tamil, find "topic" [channel_id], make, demo or schedule')
