@@ -17,17 +17,21 @@ CHECKS=('no_known_dispute','license_checked','source_matches','all_visual_rights
 def read(path):
     return json.loads(path.read_text())
 
-def eligible(item):
+def discoverable(item):
     status=item['status']
     channel=item['snippet']['channelId']
     blocked=ROOT/'blocked.txt'
     exclusions=set(blocked.read_text().split()) if blocked.exists() else set()
-    return (status.get('license')=='creativeCommon' and status.get('privacyStatus')=='public'
+    return (status.get('privacyStatus')=='public'
             and channel!=os.getenv('IW_CHANNEL_ID') and channel not in exclusions
             and item['id'] not in exclusions and item['snippet'].get('liveBroadcastContent','none')=='none')
 
-def find(api,query,channel=None):
+def eligible(item):
+    return discoverable(item) and item['status'].get('license')=='creativeCommon'
+
+def find(api,query,channel=None,*,research=False):
     params=dict(part='snippet',type='video',videoLicense='creativeCommon',q=query,maxResults=50,order='viewCount')
+    if research:params.pop('videoLicense')
     if not query:params.pop('q')
     if channel: params['channelId']=channel
     hits=api.search().list(**params).execute().get('items',[])
@@ -36,22 +40,27 @@ def find(api,query,channel=None):
     results=api.videos().list(id=','.join(ids),part='snippet,status,statistics').execute()['items']
     leads=[]
     for item in results:
-        if not eligible(item) or (channel and item['snippet']['channelId']!=channel):continue
+        if channel and item['snippet']['channelId']!=channel:continue
+        if not discoverable(item):continue
+        licensed=item['status'].get('license')=='creativeCommon'
+        if not research and not licensed:continue
         info=item['snippet']
         leads.append(dict(video_id=item['id'],channel_id=info['channelId'],creator=info['channelTitle'],
+                          url='https://youtu.be/'+item['id'],
+                          reuse='CC BY - verify rights' if licensed else 'Research only - permission needed',
                           title=info['title'],views=int(item['statistics'].get('viewCount',0))))
     leads.sort(key=lambda x:x['views'],reverse=True)
     for lead in leads[:12]:print(json.dumps(lead,ensure_ascii=False))
     return leads[:12]
 
-def tamil(api):
+def tamil(api,*,research=False):
     for handle in CREATORS:
         channels=api.channels().list(part='id,snippet',forHandle=handle).execute().get('items',[])
         if len(channels)!=1 or channels[0]['snippet'].get('customUrl','').lower()!=handle.lower():
             print(handle,'unverified channel, skipped')
             continue
         channel=channels[0]['id']
-        if not find(api,'',channel):
+        if not find(api,'',channel,research=research):
             print(handle,'no eligible matches')
 
 def credit(api,vid,creator=None):
@@ -150,10 +159,13 @@ if __name__=='__main__':
     ROOT.mkdir(exist_ok=True)
     action=sys.argv[1]
     if action=='demo':make()
-    elif action in ('find','tamil','make','schedule'):
+    elif action in ('popular','find','tamil','make','schedule'):
         api,playlist,_=yt.connect()
         if action=='find':find(api,*sys.argv[2:])
+        elif action=='popular':
+            if len(sys.argv)==2:tamil(api,research=True)
+            else:find(api,*sys.argv[2:],research=True)
         elif action=='tamil':tamil(api)
         elif action=='make':make(api)
         else:schedule(api,playlist)
-    else:raise SystemExit('Use tamil, find "topic" [channel_id], make, demo or schedule')
+    else:raise SystemExit('Use popular [topic], tamil, find "topic" [channel_id], make, demo or schedule')

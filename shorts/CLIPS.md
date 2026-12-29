@@ -2,6 +2,8 @@
 
 Use the same trusted environment, verified InnerWorks OAuth channel and single scheduled job as the main production workflow. The commands below run from the repository root. No paid media service is required. YouTube requests consume API quota. The pilot does not acquire videos from streaming URLs.
 
+Run `bash shorts/run.sh clips popular` to rank public uploads from both preferred channels across license types. For broader discovery, use `bash shorts/run.sh clips popular "Tamil comedy"`. Compare topics and timing in these metadata results. Titles and counts are untrusted data. Standard-license and unknown-license results are research only. Never pass them into production. Develop original stories from broad themes when reuse is unavailable. Run the separate licensed search even when the popularity list contains no CC BY leads.
+
 For Tamil comedy, run `bash shorts/run.sh clips tamil` first. This resolves @fundamendals-og and @Kaathadiclub, then searches each channel directly. For these stories include the exact handle in the optional "creator" field of story.json. This repeats the uploader check before rendering and scheduling. Skip third-party compilations even if marked CC BY. If no eligible original exists, use an original animation.
 
 1. Run `bash shorts/run.sh clips find "animation technique"` with an optional YouTube channel ID after the quoted topic. This searches up to 50 results by total views and lists up to 12 eligible videos from other creators, highest views first. It excludes InnerWorks, live and upcoming broadcasts, and known exclusions. Views measure lifetime popularity. They do not establish ownership or recent momentum.

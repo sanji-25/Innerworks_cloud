@@ -42,6 +42,24 @@ class Pilot(unittest.TestCase):
         record['status']['privacyStatus']='private'
         with self.assertRaises(ValueError):clips.credit(api,'12345678901')
 
+    def test_research_cannot_authorize_clipping(self):
+        from tempfile import TemporaryDirectory
+        api=MagicMock()
+        records=[dict(id=str(i)*11,snippet=dict(title='Video',channelId='creator',channelTitle='Author'),
+                      status=dict(license=license,privacyStatus=privacy),statistics=dict(viewCount=str(i)))
+                 for i,(license,privacy) in enumerate([('creativeCommon','public'),('youtube','public'),('youtube','private')],1)]
+        api.search().list.return_value.execute.return_value={'items':[dict(id=dict(videoId=r['id'])) for r in records]}
+        response=api.videos().list.return_value.execute
+        response.return_value={'items':records}
+        with TemporaryDirectory() as root,patch.object(clips,'ROOT',Path(root)),patch('builtins.print'):
+            leads=clips.find(api,'shorts',research=True)
+            self.assertNotIn('videoLicense',api.search().list.call_args.kwargs)
+            self.assertEqual([v['views'] for v in leads],[2,1])
+            self.assertIn('permission needed',leads[0]['reuse'])
+            self.assertEqual(len(clips.find(api,'shorts')),1)
+            response.return_value={'items':[records[1]]}
+            with self.assertRaises(ValueError):clips.credit(api,leads[0]['video_id'])
+
     def test_tamil(self):
         api=MagicMock()
         api.channels().list.return_value.execute.side_effect=[
